@@ -331,7 +331,7 @@ a.pick{text-decoration:none}
   <div class="totbar" id="tblTot"></div>
   <div class="tools">
     <button class="tbtn" id="exportCsv">Esporta in CSV</button>
-    <button class="tbtn" id="recalcKm">Ricalcola km</button>
+    <button class="tbtn" id="recalcKm">Calcola</button>
     <button class="tbtn" id="seedDemo">Carica dati di esempio</button>
     <button class="tbtn danger" id="wipe">Svuota il registro</button>
   </div>
@@ -496,11 +496,26 @@ const isLettura=r=>r.type==="km"&&r.value!=null&&r.start==null;
 const isViaggio=r=>r.type==="km"&&r.start!=null&&r.end!=null;
 const kmOfTrip=r=>Math.max(0,r.end-r.start);
 const MAXSEG=2000; /* un salto più grande non è credibile: lettura sbagliata o contachilometri azzerato */
-const lettureAll=()=>db.records.filter(isLettura).sort((a,b)=>a.ts-b.ts);
+/* Ordine delle letture: lo decide l'odometro, non l'ora di caricamento.
+   Il contachilometri cresce sempre, quindi la lettura con il valore più basso
+   è per forza la precedente. Data e ora servono solo per il giorno e l'ora
+   mostrati, non per l'ordine. */
+function chain(){
+  return db.records.filter(isLettura).slice()
+    .sort((a,b)=> (a.value-b.value) || (a.ts-b.ts));
+}
+const lettureAll=()=>chain();
+/* quante coppie hanno la data in ordine diverso dal valore (foto dalla
+   galleria con date vecchie o sbagliate) */
+function inversioni(){
+  const ls=db.records.filter(isLettura).slice().sort((a,b)=>a.date<b.date?-1:(a.date>b.date?1:0));
+  let n=0;
+  for(let i=0;i<ls.length-1;i++){ if(ls[i].date!==ls[i+1].date&&ls[i].value>ls[i+1].value) n++; }
+  return n;
+}
 function prevReading(r){
-  const ls=lettureAll(); let best=null;
-  ls.forEach(x=>{ if(x.id!==r.id&&(x.ts<r.ts||(x.ts===r.ts&&x.date<r.date))) best=x; });
-  return best;
+  const ls=chain(); const i=ls.findIndex(x=>x.id===r.id);
+  return i>0?ls[i-1]:null;
 }
 function segOf(r){
   if(!isLettura(r)) return null;
@@ -508,7 +523,7 @@ function segOf(r){
   const d=r.value-p.value;
   return (d>=0&&d<=MAXSEG)?d:null;
 }
-const lettureOfDay=d=>db.records.filter(r=>isLettura(r)&&r.date===d).sort((a,b)=>a.ts-b.ts);
+const lettureOfDay=d=>chain().filter(r=>r.date===d);
 function kmOfDay(d){
   let km=0;
   db.records.forEach(r=>{ if(isViaggio(r)&&r.date===d) km+=kmOfTrip(r); });
@@ -800,7 +815,8 @@ function renderTabella(){
       '<div class="tb"><span class="k">Giorni</span><span class="v">'+Array.from(new Set(recs.map(r=>r.date))).length+'</span></div>'+
       '<div class="tb"><span class="k">Letture · viaggi</span><span class="v">'+nLet+' · '+nVia+'</span></div>'+
       (orfane?'<div class="status warn" style="grid-column:1/-1">'+orfane+(orfane===1?' lettura senza lettura precedente':' letture senza lettura precedente')+': i km si calcolano dalla seconda lettura in poi.</div>':'')+
-      (storte?'<div class="status warn" style="grid-column:1/-1">'+storte+(storte===1?' lettura con km da controllare':' letture con km da controllare')+': valore pi\u00f9 basso o salto troppo grande. Apri la riga e correggi valore, data o ora.</div>':'')
+      (storte?'<div class="status warn" style="grid-column:1/-1">'+storte+(storte===1?' lettura con km da controllare':' letture con km da controllare')+': valore pi\u00f9 basso o salto troppo grande. Apri la riga e correggi valore, data o ora.</div>':'')+
+      (inversioni()?'<div class="status" style="grid-column:1/-1">'+inversioni()+(inversioni()===1?' lettura ha la data in contrasto con i km':' letture hanno la data in contrasto con i km')+': il calcolo segue l\u2019odometro (km minori = lettura precedente).</div>':'')
     : '<div class="tb"><span class="k">Totale spese</span><span class="v moneyv">€ '+eur(eu)+'</span></div>'+
       '<div class="tb"><span class="k">Media</span><span class="v">€ '+eur(eu/recs.length)+'</span></div>'+
       '<div class="tb"><span class="k">Registrazioni</span><span class="v">'+recs.length+'</span></div>';
@@ -820,7 +836,7 @@ function recalcKm(){
   });
   db.records.filter(r=>isViaggio(r)).forEach(r=>{ r.kmSeg=kmOfTrip(r); });
   persist(); refreshAll();
-  toast("Km ricalcolati: "+sum+" km in "+segs+" letture"+(senza?" \u00b7 "+senza+" senza lettura precedente":"")+(strane?" \u00b7 "+strane+" da controllare":""));
+  toast("Km calcolati: "+sum+" km in "+segs+(segs===1?" lettura":" letture")+(senza?" \u00b7 "+senza+" senza lettura precedente":"")+(strane?" \u00b7 "+strane+" da controllare":""));
 }
 
 /* ---------- edit ---------- */
@@ -898,15 +914,7 @@ function openEdit(r){
     function hint(){
       const el=$("#eHint"); if(!el) return;
       if(kind==="lettura"){
-        if(st.value==null){ el.textContent="Inserisci il valore letto sull\u2019odometro."; return; }
-        const ts=tsFor(st.date,st.time||hhmm(r.ts));
-        const before=db.records.filter(x=>isLettura(x)&&x.id!==r.id&&x.ts<ts).sort((a,b)=>a.ts-b.ts);
-        const p=before.length?before[before.length-1]:null;
-        if(!p){ el.textContent="Prima lettura in assoluto: i km si calcolano dalla lettura successiva."; return; }
-        const d=st.value-p.value;
-        if(d<0){ el.textContent="Valore più basso della lettura precedente ("+p.value+" km, "+dmy(p.date)+" "+hhmm(p.ts)+"): controlla di non aver letto il parziale."; return; }
-        if(d>MAXSEG){ el.textContent="Salto di "+d+" km dalla lettura precedente ("+p.value+" km): controlla il valore."; return; }
-        el.textContent="Distanza dalla lettura precedente ("+p.value+" km, "+dmy(p.date)+" "+hhmm(p.ts)+"): "+d+" km.";
+        el.textContent=kmMissingMsg({value:st.value},r.id);
       } else if(kind==="viaggio"){
         const miss = st.start==null||st.end==null;
         el.textContent = miss ? "Servono entrambi i valori: le foto non sono obbligatorie."
@@ -1381,7 +1389,7 @@ function renderKm(st){
   hint.textContent=kmMissingMsg(st);
   body.appendChild(hint);
   const mnote=document.createElement("p"); mnote.className="note";
-  mnote.textContent="Basta una lettura: i km si calcolano dal confronto con la lettura precedente, anche di un altro giorno. Puoi salvare quante letture vuoi.";
+  mnote.textContent="Basta una lettura: i km si calcolano dal confronto con la lettura precedente, anche di un altro giorno. L\u2019ordine lo decide l\u2019odometro: la lettura con meno km è la prima.";
   body.appendChild(mnote);
 
   foot.innerHTML="";
@@ -1398,14 +1406,19 @@ function renderKm(st){
   const b2=document.createElement("button"); b2.className="btn ghost"; b2.type="button"; b2.textContent="Annulla";
   b2.addEventListener("click",closeSheet); foot.appendChild(b2);
 }
-function kmPrevFor(st){
-  const ts=tsFor(st.date,st.time||hhmm(Date.now()));
-  const before=lettureAll().filter(x=>x.ts<ts);
-  return before.length?before[before.length-1]:null;
+/* la lettura che precede, per valore: l'odometro cresce sempre, quindi il
+   confronto giusto è con il valore più alto fra quelli non superiori */
+function kmPrevFor(st,exceptId){
+  const ls=chain().filter(x=>x.id!==exceptId);
+  if(!ls.length) return null;
+  if(st.value==null) return ls[ls.length-1];
+  let p=null;
+  ls.forEach(x=>{ if(x.value<=st.value&&(!p||x.value>p.value)) p=x; });
+  return p||ls[0];
 }
-function kmMissingMsg(st){
+function kmMissingMsg(st,exceptId){
   if(st.value==null) return "Inserisci il valore letto: le foto non sono obbligatorie.";
-  const p=kmPrevFor(st);
+  const p=kmPrevFor(st,exceptId);
   if(!p) return "Prima lettura salvata: i km partiranno dalla prossima.";
   const d=st.value-p.value;
   if(d<0) return "Il valore \u00e8 pi\u00f9 basso della lettura precedente ("+p.value+" km): hai letto il parziale?";
@@ -1428,13 +1441,11 @@ function kmPrevMsg(st){
   if(!p) return "Non ci sono letture precedenti: questa sar\u00e0 la prima.";
   const today=iso(new Date());
   const d=(p.date===today)?"oggi":dmy(p.date);
-  let s="Ultima lettura: "+p.value+" km ("+d+" alle "+hhmm(p.ts)+").";
+  let s="Lettura precedente: "+p.value+" km ("+d+" alle "+hhmm(p.ts)+").";
   if(st.value!=null){
     const seg=st.value-p.value;
     if(seg>=0&&seg<=MAXSEG) s+=" Da questa lettura: +"+seg+" km.";
   }
-  const after=lettureAll().filter(x=>x.ts>tsFor(st.date,st.time||hhmm(Date.now()))).length;
-  if(after) s+=" "+(after===1?"C\u2019\u00e8 gi\u00e0 una lettura pi\u00f9 recente":"Ci sono gi\u00e0 "+after+" letture pi\u00f9 recenti")+": l\u2019ordine dipende dall\u2019ora.";
   return s;
 }
 async function shootKm(st,mode){

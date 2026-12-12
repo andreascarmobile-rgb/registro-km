@@ -1,5 +1,5 @@
 /* Cache dell'app: aggiorna la versione quando cambia index.html */
-const CACHE = "registrokm-2026-12-12-2";
+const CACHE = "registrokm-2026-12-12-3";
 const ASSETS = [
   "./",
   "./index.html",
