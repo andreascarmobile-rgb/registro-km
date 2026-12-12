@@ -1,0 +1,19 @@
+{
+  "name": "Registro KM e Spese",
+  "short_name": "Registro KM",
+  "description": "Registra chilometri e spese: foto del contachilometri e degli scontrini, lettura automatica, storico e export CSV.",
+  "lang": "it",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#E9ECE6",
+  "theme_color": "#E9ECE6",
+  "icons": [
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

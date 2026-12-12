@@ -1,0 +1,1526 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Registro KM" />
+<meta name="theme-color" content="#E9ECE6" />
+<title>Registro KM e Spese</title>
+<link rel="apple-touch-icon" href="icon-180.png" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#E9ECE6;
+  --card:#FFFFFF;
+  --ink:#131A21;
+  --ink2:#5A6672;
+  --rule:#D2D7CF;
+  --km:#1F5D9E;
+  --money:#D6481F;
+  --h:1.06em;
+  --r:14px;
+  --sab:env(safe-area-inset-bottom,0px);
+  --sat:env(safe-area-inset-top,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  background:var(--paper);color:var(--ink);
+  font-family:"Barlow Semi Condensed",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  font-size:16px;line-height:1.35;-webkit-font-smoothing:antialiased;
+  min-height:100dvh;
+}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+
+/* ---------- top ---------- */
+.top{
+  position:sticky;top:0;z-index:20;
+  padding:calc(var(--sat) + 14px) 18px 12px;
+  background:linear-gradient(var(--paper) 65%, rgba(233,236,230,.86));
+  backdrop-filter:blur(8px);
+  display:flex;align-items:baseline;justify-content:space-between;gap:10px;
+  border-bottom:1px solid var(--rule);
+}
+.brand{font-weight:700;letter-spacing:.12em;font-size:14px;text-transform:uppercase}
+.brand b{color:var(--km);}
+.today{font-size:13px;color:var(--ink2);text-transform:capitalize}
+
+/* ---------- views ---------- */
+.view{padding:16px 16px 118px;max-width:560px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:var(--r);padding:16px}
+.eyebrow{font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink2);font-weight:600}
+
+/* ---------- odometer ---------- */
+.odo-card{padding:16px 16px 12px}
+.odo{
+  margin:12px 0 14px;
+  font-family:"IBM Plex Mono",ui-monospace,monospace;font-weight:600;font-size:42px;line-height:1;
+  display:flex;justify-content:center;gap:2px;
+  background:#12181E;padding:12px;border-radius:12px;
+  box-shadow:inset 0 3px 10px rgba(0,0,0,.6), 0 1px 0 rgba(255,255,255,.55);
+}
+.odo .cell{position:relative;width:calc(var(--h)*.62);height:var(--h);overflow:hidden;
+  background:linear-gradient(180deg,#242D35,#0E141A);border-radius:3px}
+.odo .cell:after{content:"";position:absolute;left:0;right:0;top:52%;height:1px;background:rgba(255,255,255,.07)}
+.odo .strip{position:absolute;top:0;left:0;width:100%;transition:transform .6s cubic-bezier(.22,1,.36,1)}
+.odo .strip i{display:block;height:var(--h);line-height:var(--h);text-align:center;font-style:normal;color:#EDF1EA}
+.odo.no-anim .strip{transition:none}
+.odofoot{display:flex;gap:10px;border-top:1px solid var(--rule);padding-top:12px}
+.stat{flex:1;display:flex;flex-direction:column;gap:1px}
+.stat .k{font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink2);font-weight:600}
+.stat .v{font-size:22px;font-weight:600;font-family:"IBM Plex Mono",monospace}
+.v.kmv{color:var(--km)} .v.moneyv{color:var(--money)}
+
+/* ---------- capture buttons ---------- */
+.actions{display:grid;gap:10px;margin:14px 0 22px}
+.btn{
+  display:flex;align-items:center;gap:12px;width:100%;
+  border:1px solid transparent;border-radius:var(--r);
+  padding:17px 16px;font:inherit;font-size:17.5px;font-weight:600;color:#fff;
+  cursor:pointer;text-align:left;
+}
+.btn:active{transform:translateY(1px)}
+.btn .ico{width:26px;height:26px;flex:none;opacity:.95}
+.btn.km{background:var(--km)}
+.btn.money{background:var(--money)}
+.btn>span{display:flex;flex-direction:column;gap:2px}
+.btn .sub{font-size:12.5px;font-weight:500;opacity:.82;letter-spacing:.02em;line-height:1.2}
+
+.sec{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink2);font-weight:700;margin:0 0 10px}
+
+/* ---------- log ---------- */
+.log{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.row{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:10px 12px}
+.row .tag{width:4px;align-self:stretch;border-radius:3px;background:var(--km)}
+.row.spesa .tag{background:var(--money)}
+.row .thumb{width:46px;height:46px;border-radius:8px;object-fit:cover;flex:none;background:#DCE0DA;border:1px solid var(--rule)}
+.row .thumb.ph{display:flex;align-items:center;justify-content:center;color:var(--ink2);font-size:10px;text-align:center;line-height:1.1;padding:3px}
+.row .mid{flex:1;min-width:0}
+.row .t{font-weight:600;font-size:16px}
+.row .s{font-size:13px;color:var(--ink2)}
+.row .amt{font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:17px}
+.row .del{border:0;background:none;color:var(--ink2);font-size:20px;padding:6px 2px 6px 8px;cursor:pointer;line-height:1}
+.empty{border:1px dashed var(--rule);border-radius:12px;padding:22px 16px;text-align:center;color:var(--ink2);font-size:14.5px}
+.empty b{display:block;color:var(--ink);font-size:16px;margin-bottom:2px}
+
+/* ---------- storico ---------- */
+.monthbar{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.monthbar .m{flex:1;text-align:center;font-size:17px;font-weight:600;text-transform:capitalize;
+  background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:9px 6px;cursor:pointer;font-family:inherit;color:var(--ink)}
+.monthbar .m small{display:block;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
+.mbtn{border:1px solid var(--rule);background:var(--card);border-radius:10px;width:40px;height:40px;flex:none;font-size:18px;color:var(--ink);cursor:pointer}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:11px 12px}
+.kpi .k{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink2);font-weight:600}
+.kpi .v{font-family:"IBM Plex Mono",monospace;font-size:22px;font-weight:600}
+.day{border:1px solid var(--rule);background:var(--card);border-radius:12px;overflow:hidden;margin-bottom:8px}
+.day>summary{list-style:none;padding:12px 13px;display:flex;align-items:center;gap:10px;cursor:pointer}
+.day>summary::-webkit-details-marker{display:none}
+.day .d{flex:1;font-weight:600;font-size:16px;text-transform:capitalize}
+.day .d small{display:block;font-weight:500;font-size:12.5px;color:var(--ink2);text-transform:none}
+.day .tot{font-family:"IBM Plex Mono",monospace;font-size:15px;font-weight:600;text-align:right;line-height:1.25}
+.day .tot span{display:block;font-size:12.5px;color:var(--ink2);font-weight:500}
+.day .inner{padding:0 12px 12px;display:grid;gap:8px}
+.day .inner .row{border-color:#E3E6E0;box-shadow:none}
+.mlist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.mlist button{width:100%;display:flex;align-items:center;gap:10px;border:1px solid var(--rule);background:var(--card);
+  border-radius:11px;padding:12px 13px;font:inherit;font-size:16px;font-weight:600;color:var(--ink);cursor:pointer;text-align:left;text-transform:capitalize}
+.mlist button small{margin-left:auto;font-size:12.5px;font-weight:500;color:var(--ink2);font-family:"IBM Plex Mono",monospace;text-transform:none}
+.mlist button[aria-current="true"]{border-color:var(--km);background:#EAF1F8}
+
+/* ---------- tabella ---------- */
+.seg{display:flex;gap:4px;background:#DDE1DA;border-radius:11px;padding:4px;margin-bottom:12px}
+.seg button{flex:1;border:0;background:none;border-radius:8px;padding:10px 6px;font:inherit;
+  font-size:15.5px;font-weight:600;color:var(--ink2);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(19,26,33,.14)}
+.filterrow{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.filterrow select{flex:1 1 46%;min-width:0;font:inherit;font-size:15px;padding:10px 12px;border:1px solid var(--rule);
+  border-radius:10px;background:var(--card);color:var(--ink);text-transform:capitalize}
+.wkbar{display:flex;align-items:baseline;gap:12px;background:#EAF1F8;border:1px solid #C9D9E8;border-radius:12px;
+  padding:11px 13px;margin-bottom:10px}
+.wkbar .k{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink2);font-weight:700;line-height:1.2}
+.wkbar .v{font-family:"IBM Plex Mono",monospace;font-size:21px;font-weight:600;color:var(--km)}
+.wkbar .v2{margin-left:auto;font-family:"IBM Plex Mono",monospace;font-size:15px;font-weight:600;color:var(--money)}
+.tblwrap{border:1px solid var(--rule);border-radius:12px;overflow:auto;background:var(--card);-webkit-overflow-scrolling:touch}
+.tbl{width:100%;border-collapse:collapse;font-size:14.5px}
+.tbl thead th{position:sticky;top:0;background:#F2F4EF;text-align:left;font-size:10.5px;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--ink2);font-weight:700;padding:9px 10px;white-space:nowrap;border-bottom:1px solid var(--rule)}
+.tbl tbody td{padding:11px 10px;border-bottom:1px solid #EDEFE9;white-space:nowrap;vertical-align:middle}
+.tbl tbody tr:last-child td{border-bottom:0}
+.tbl tbody tr:active{background:#F7F9F5}
+.tbl .num{font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums;text-align:right}
+.tbl .dt{font-family:"IBM Plex Mono",monospace;font-size:13px;color:var(--ink2)}
+.tbl .kcol{font-family:"IBM Plex Mono",monospace;font-weight:600;color:var(--km);text-align:right}
+.tbl .ecol{font-family:"IBM Plex Mono",monospace;font-weight:600;color:var(--money);text-align:right}
+.tbl .cat{font-weight:600}
+.tbl .note{font-size:12.5px;color:var(--ink2);max-width:110px;overflow:hidden;text-overflow:ellipsis}
+.tbl .x{border:0;background:none;color:#94A0AB;font-size:17px;line-height:1;padding:2px 4px;cursor:pointer}
+.tbl tbody tr.tot td{background:#F2F4EF;border-top:1px solid var(--rule);font-weight:700}
+.totbar{display:flex;align-items:baseline;gap:14px;margin-top:12px;padding:13px 14px;
+  background:var(--card);border:1px solid var(--rule);border-radius:12px}
+.totbar .tb{display:flex;flex-direction:column;gap:1px}
+.totbar .tb .k{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink2);font-weight:700}
+.totbar .tb .v{font-family:"IBM Plex Mono",monospace;font-size:20px;font-weight:600}
+.totbar .tb:last-child{margin-left:auto;text-align:right}
+
+.block{background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:13px;margin-bottom:10px}
+.block .bh{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.block .bh .n{width:20px;height:20px;border-radius:50%;background:var(--ink);color:#fff;font-size:12px;
+  font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+.block .bh .lbl{font-weight:600;font-size:16px}
+.block .bh .lbl small{display:block;font-weight:500;font-size:12.5px;color:var(--ink2)}
+.field{margin-top:12px}
+.field:first-child{margin-top:0}
+.field label{display:block;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink2);font-weight:700;margin-bottom:5px}
+.field input,.field select{
+  width:100%;font:inherit;font-size:18px;padding:11px 12px;border:1px solid var(--rule);
+  border-radius:10px;background:#fff;color:var(--ink);font-family:"IBM Plex Mono",monospace;font-weight:500
+}
+.field select{font-family:inherit;font-size:17px}
+.field input[type=text]{font-family:inherit;font-size:16px}
+.status{font-size:12.5px;color:var(--ink2);margin-top:6px;min-height:17px}
+.status.warn{color:#A8451B;font-weight:600}
+.block.needs{box-shadow:inset 0 0 0 2px #E7C39A}
+.field.needs input[type=date]{border-color:#C9813F;background:#FFF7EC}
+.quickrow{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.quickrow .chip{background:#fff;color:var(--ink);border-color:var(--rule);font-family:inherit;font-size:14px;padding:5px 11px}
+.quickrow .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.cands .chip small{display:block;font-size:10px;letter-spacing:.06em;text-transform:uppercase;opacity:.7}
+.cands .chip.sel{background:var(--km);color:#fff}
+.prog{margin-top:10px;height:5px;border-radius:4px;background:#DCE0DA;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--km);transition:width .25s}
+
+/* ---------- tools ---------- */
+.tools{display:grid;gap:8px;margin-top:18px}
+.tbtn{border:1px solid var(--rule);background:var(--card);border-radius:12px;padding:14px;font:inherit;font-size:16px;font-weight:600;color:var(--ink);cursor:pointer;text-align:center}
+.tbtn.danger{color:var(--money)}
+.note{font-size:13px;color:var(--ink2);margin:14px 2px 0;line-height:1.45}
+.note b{color:var(--ink)}
+
+/* ---------- tabs ---------- */
+.tabs{
+  position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;
+  background:rgba(255,255,255,.95);backdrop-filter:blur(12px);
+  border-top:1px solid var(--rule);padding-bottom:calc(var(--sab) + 8px);
+}
+.tabs button{flex:1;border:0;background:none;font:inherit;font-size:12.5px;font-weight:600;
+  letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);padding:12px 0 8px;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:5px}
+.tabs button .bar{width:22px;height:2.5px;border-radius:2px;background:transparent}
+.tabs button[aria-selected="true"]{color:var(--ink)}
+.tabs button[aria-selected="true"] .bar{background:var(--km)}
+
+/* ---------- sheet ---------- */
+.sheet{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end}
+.sheet[hidden]{display:none}
+.scrim{position:absolute;inset:0;background:rgba(19,26,33,.45);backdrop-filter:blur(2px)}
+.panel{position:relative;width:100%;max-height:94dvh;overflow:auto;background:var(--paper);
+  border-radius:18px 18px 0 0;padding:16px 16px calc(var(--sab) + 18px);
+  box-shadow:0 -14px 40px rgba(19,26,33,.28)}
+.panel.in{animation:up .28s cubic-bezier(.22,1,.36,1)}
+@keyframes up{from{transform:translateY(22px);opacity:.4}to{transform:none;opacity:1}}
+.phead{display:flex;align-items:flex-start;gap:10px;margin-bottom:14px}
+.phead h3{margin:3px 0 0;font-size:22px;font-weight:700}
+.x{margin-left:auto;border:1px solid var(--rule);background:var(--card);border-radius:20px;
+  padding:7px 13px;font:inherit;font-size:13.5px;font-weight:600;color:var(--ink2);cursor:pointer}
+.shot{border:1.5px dashed var(--rule);background:#F5F7F3;border-radius:12px;padding:16px;text-align:center;cursor:pointer}
+.shot .cam{font-size:15.5px;font-weight:600;color:var(--km)}
+.shot .hint{font-size:12.5px;color:var(--ink2);margin-top:3px}
+.pickrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.pick{display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--rule);background:#fff;
+  border-radius:10px;padding:11px 8px;font:inherit;font-size:14.5px;font-weight:600;color:var(--ink);cursor:pointer}
+.pick svg{width:17px;height:17px;flex:none;opacity:.75}
+.pick.gal{border-color:var(--km);color:var(--km);background:#EAF1F8}
+.preview{width:100%;max-height:220px;object-fit:contain;border-radius:10px;background:#0E141A;margin-top:10px}
+.cands{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{border:1px solid var(--km);background:#EAF1F8;color:var(--km);border-radius:20px;
+  padding:6px 12px;font-family:"IBM Plex Mono",monospace;font-size:15px;font-weight:600;cursor:pointer}
+.pfoot{display:grid;gap:8px;margin-top:6px}
+.btn.primary{background:var(--ink);justify-content:center}
+.btn.primary:disabled{opacity:.4}
+.btn.ghost{background:var(--card);border-color:var(--rule);color:var(--ink);justify-content:center}
+.btn.warn{background:var(--card);border-color:#E8C4B8;color:var(--money);justify-content:center}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(var(--sab) + 82px);z-index:80;
+  background:var(--ink);color:#fff;border-radius:12px;padding:13px 15px;font-size:15px;font-weight:500;
+  box-shadow:0 8px 26px rgba(19,26,33,.3);opacity:0;transform:translateY(10px);
+  transition:opacity .22s,transform .22s;pointer-events:none}
+.toast.on{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+.bh .tm{margin-left:auto;font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.06em;opacity:.55}
+.bh .opt{margin-left:auto;font:600 10px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);border:1px solid var(--rule);border-radius:20px;padding:4px 7px;white-space:nowrap}
+.bh .tm{margin-left:0}
+.geo{margin-top:2px}
+.geotop{display:flex;align-items:center;gap:7px;font-size:14px;line-height:1.25;color:var(--ink)}
+.geotop svg{color:var(--km);flex:0 0 auto}
+.geoc{font-size:12px;color:var(--ink2);line-height:1.35;margin-top:3px}
+.geo .pickrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.geo .pickrow .pick{flex:1 1 40%;min-width:0}
+a.pick{text-decoration:none}
+.pickrow{flex-wrap:wrap}
+.row .pin{color:var(--km);font-variant-numeric:tabular-nums}
+.pick svg{flex:0 0 auto}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">Registro <b>KM</b></div>
+  <div class="today" id="todayLbl"></div>
+</header>
+
+<main class="view" id="viewOggi">
+  <section class="card odo-card">
+    <div class="eyebrow">Km percorsi oggi</div>
+    <div class="odo" id="odo" aria-live="polite"></div>
+    <div class="odofoot">
+      <div class="stat"><span class="k">Spese oggi</span><span class="v moneyv" id="oggiEur">€ 0,00</span></div>
+      <div class="stat"><span class="k">Registrazioni</span><span class="v" id="oggiCount">0</span></div>
+    </div>
+  </section>
+
+  <div class="actions">
+    <button class="btn km" id="btnKm">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.2l1.1-1.7A1.5 1.5 0 0 1 9.1 3.6h5.8a1.5 1.5 0 0 1 1.3.7L17.3 6h1.2A2.5 2.5 0 0 1 21 8.5v9A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.6"/></svg>
+      <span>Fotografa odometro<span class="sub">km iniziali e finali · anche più viaggi al giorno</span></span>
+    </button>
+    <button class="btn money" id="btnSpesa">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5 4.5 5h15L21 7.5v11L19.5 21h-15z"/><path d="M7 3.5v3M17 3.5v3M8.5 12h7M8.5 15.5h4"/></svg>
+      <span>Fotografa scontrino<span class="sub">importo e data</span></span>
+    </button>
+  </div>
+
+  <h2 class="sec">Registrazioni di oggi</h2>
+  <ul class="log" id="oggiLog"></ul>
+</main>
+
+<main class="view" id="viewStorico" hidden>
+  <div class="seg" role="group" aria-label="Vista dello storico">
+    <button id="stMese" aria-pressed="true">Mese</button>
+    <button id="stSett" aria-pressed="false">Settimane</button>
+  </div>
+  <div class="monthbar">
+    <button class="mbtn" id="mPrev" aria-label="Mese precedente">‹</button>
+    <button class="m" id="mLbl"></button>
+    <button class="mbtn" id="mNext" aria-label="Mese successivo">›</button>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><div class="k">Km del mese</div><div class="v kmv" id="mKm">0</div></div>
+    <div class="kpi"><div class="k">Spese del mese</div><div class="v moneyv" id="mEur">€ 0,00</div></div>
+    <div class="kpi"><div class="k">Costo per km</div><div class="v" id="mCpk">—</div></div>
+    <div class="kpi"><div class="k">Giorni registrati</div><div class="v" id="mDays">0</div></div>
+  </div>
+  <div id="daysWrap"></div>
+  <p class="note" id="stNote">Tocca un giorno per vedere le singole registrazioni. Tocca il nome del mese per saltare a un altro periodo.</p>
+</main>
+
+<main class="view" id="viewTabella" hidden>
+  <div class="seg" role="group" aria-label="Tipo di dato">
+    <button id="segKm" aria-pressed="true">Km</button>
+    <button id="segSpese" aria-pressed="false">Spese</button>
+  </div>
+  <div class="filterrow">
+    <select id="tblMonth" aria-label="Periodo"></select>
+    <select id="tblCat" aria-label="Categoria"></select>
+  </div>
+  <div class="tblwrap" id="tblWrap"></div>
+  <div class="totbar" id="tblTot"></div>
+  <div class="tools">
+    <button class="tbtn" id="exportCsv">Esporta in CSV</button>
+    <button class="tbtn" id="seedDemo">Carica dati di esempio</button>
+    <button class="tbtn danger" id="wipe">Svuota il registro</button>
+  </div>
+  <p class="note">Tabella completa dei dati salvati sul telefono: tocca una riga per <b>correggere</b> un valore letto male dalla foto.</p>
+</main>
+
+<nav class="tabs">
+  <button id="tabOggi" aria-selected="true"><span class="bar"></span>Oggi</button>
+  <button id="tabStorico" aria-selected="false"><span class="bar"></span>Storico</button>
+  <button id="tabTabella" aria-selected="false"><span class="bar"></span>Tabella</button>
+</nav>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="scrim" data-close></div>
+  <div class="panel" id="panel">
+    <div class="phead">
+      <div><span class="eyebrow" id="pEye">Nuova registrazione</span><h3 id="pTitle">Titolo</h3></div>
+      <button class="x" data-close>Chiudi</button>
+    </div>
+    <div id="pBody"></div>
+    <div class="pfoot" id="pFoot"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<input type="file" id="cam" accept="image/*" capture="environment" hidden />
+<input type="file" id="gal" accept="image/*" hidden />
+
+<script>
+(function(){
+"use strict";
+const LSR="registroKM.v1";
+const $=(s,r)=>(r||document).querySelector(s);
+const $$=(s,r)=>Array.prototype.slice.call((r||document).querySelectorAll(s));
+const eur=n=>(n||0).toLocaleString("it-IT",{minimumFractionDigits:2,maximumFractionDigits:2});
+const iso=d=>{const t=new Date(d);return t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0")};
+const longIt=s=>{const p=s.split("-");return new Date(+p[0],+p[1]-1,+p[2]).toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"})};
+const dmy=s=>{const p=s.split("-");return p[2]+"/"+p[1]+"/"+p[0]};
+const hhmm=ts=>new Date(ts).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});
+
+/* ---------- state ---------- */
+let db={records:[]};
+try{const raw=localStorage.getItem(LSR); if(raw) db=JSON.parse(raw)||db;}catch(e){}
+function persist(){ try{ localStorage.setItem(LSR,JSON.stringify(db)); }catch(e){ toast("Memoria piena: elimina qualche foto"); } }
+function uid(){ return Math.random().toString(36).slice(2,9)+Date.now().toString(36) }
+function esc(x){ return String(x==null?"":x).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function tsFor(date,time){
+  if(!date) return Date.now();
+  const q=date.split("-"), t=String(time||hhmm(Date.now())).split(":");
+  const d=new Date(+q[0],+q[1]-1,+q[2],+(t[0]||0),+(t[1]||0));
+  return isNaN(d.getTime())?Date.now():d.getTime();
+}
+const CATS=["Carburante","Pedaggi","Pasti","Parcheggio","Pernotto","Altro"];
+
+/* ---------- posizione ---------- */
+function getPos(){
+  return new Promise(res=>{
+    if(!navigator.geolocation) return res(null);
+    let done=false;
+    const fin=v=>{ if(!done){ done=true; res(v); } };
+    setTimeout(()=>fin(null),8000);
+    try{
+      navigator.geolocation.getCurrentPosition(
+        p=>fin({lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy}),
+        ()=>fin(null),
+        {enableHighAccuracy:true,timeout:7000,maximumAge:120000}
+      );
+    }catch(e){ fin(null); }
+  });
+}
+function fmtCoord(v,pos,neg){
+  if(v==null) return "—";
+  return Math.abs(v).toFixed(5)+"\u00b0 "+(v>=0?pos:neg);
+}
+function geoLine(g){
+  if(!g||g.lat==null||g.lon==null) return "";
+  return fmtCoord(g.lat,"N","S")+" \u00b7 "+fmtCoord(g.lon,"E","O")+(g.acc?" \u00b1"+Math.round(g.acc)+" m":"");
+}
+function mapsUrl(g){
+  const la=Number(g.lat).toFixed(6), lo=Number(g.lon).toFixed(6);
+  return "https://maps.apple.com/?ll="+la+","+lo+"&q="+la+","+lo;
+}
+async function reverseGeo(g){
+  if(!g) return null;
+  try{
+    const u="https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&lat="+g.lat+"&lon="+g.lon;
+    const c=("AbortController" in window)?new AbortController():null;
+    const t=c?setTimeout(()=>c.abort(),5000):0;
+    const r=await fetch(u,{signal:c?c.signal:undefined,headers:{"Accept":"application/json"}});
+    if(t) clearTimeout(t);
+    if(!r.ok) return null;
+    const j=await r.json();
+    const a=j.address||{};
+    const city=a.city||a.town||a.village||a.municipality||a.suburb||a.county||"";
+    const road=a.road||a.pedestrian||a.footway||a.hamlet||"";
+    const hn=a.house_number||"";
+    let out=[(road+(hn?" "+hn:"")).trim(),city].filter(Boolean).join(", ");
+    if(!out&&j.display_name) out=String(j.display_name).split(",").slice(0,2).join(",").trim();
+    return out?out.slice(0,60):null;
+  }catch(e){ return null; }
+}
+function geoHtml(g){
+  let h='<div class="geo">';
+  if(g&&g.lat!=null){
+    h+='<div class="geotop">'+ICO_PIN+'<b id="geoName">'+esc(g.name||geoLine(g))+'</b></div>';
+    if(g.name) h+='<div class="geoc">'+esc(geoLine(g))+'</div>';
+    h+='<div class="geoc">'+(g.src==="foto"?"posizione scritta nella foto":"posizione rilevata dal telefono")+'</div>';
+  } else {
+    h+='<div class="geoc">La foto non contiene la posizione (succede con le immagini dalla galleria o inoltrate). Puoi rilevarla ora: Safari chieder\u00e0 il permesso.</div>';
+  }
+  h+='<div class="pickrow">'+
+     '<button type="button" class="pick" data-geo="now">'+ICO_PIN+'Rileva posizione</button>'+
+     (g&&g.lat!=null?'<a class="pick gal" href="'+mapsUrl(g)+'" target="_blank" rel="noopener">Apri in Mappe</a>'+
+        '<button type="button" class="pick gal" data-geo="del">Rimuovi</button>':'')+
+     '</div></div>';
+  return h;
+}
+function wireGeo(box,st,redraw){
+  if(!box) return;
+  const now=box.querySelector('[data-geo="now"]');
+  if(now) now.addEventListener("click",async()=>{
+    now.disabled=true; now.textContent="Rilevo la posizione\u2026";
+    const p=await getPos();
+    if(!p){ toast("Posizione non disponibile: controlla i permessi di Safari"); redraw(); return; }
+    st.geo={lat:p.lat,lon:p.lon,acc:p.acc,src:"gps",name:null};
+    redraw();
+    const nm=await reverseGeo(st.geo);
+    if(nm&&st.geo){ st.geo.name=nm; const el=document.getElementById("geoName"); if(el) el.textContent=nm; }
+  });
+  const del=box.querySelector('[data-geo="del"]');
+  if(del) del.addEventListener("click",()=>{ st.geo=null; redraw(); });
+}
+
+
+/* ---------- odometer ---------- */
+const CELLS=6;
+function buildOdo(){
+  const el=$("#odo"); el.innerHTML=""; el.classList.add("no-anim");
+  for(let i=0;i<CELLS;i++){
+    const c=document.createElement("span"); c.className="cell";
+    const st=document.createElement("span"); st.className="strip";
+    for(let d=0;d<10;d++){ const x=document.createElement("i"); x.textContent=d; st.appendChild(x); }
+    c.appendChild(st); el.appendChild(c);
+  }
+  requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.remove("no-anim")));
+}
+function setOdo(v){
+  const el=$("#odo");
+  const s=String(Math.max(0,Math.round(v||0))).padStart(CELLS,"0").slice(-CELLS);
+  if(el.dataset.v===s) return;
+  el.dataset.v=s;
+  $$(".strip",el).forEach((st,i)=>{ st.style.setProperty("--i",Number(s[i])); st.style.transform="translateY(calc(-1 * var(--i) * var(--h)))"; });
+}
+
+/* ---------- helpers ---------- */
+const kmOfDay=d=>db.records.filter(r=>r.type==="km"&&r.date===d).reduce((a,r)=>a+(r.end-r.start),0);
+const eurOfDay=d=>db.records.filter(r=>r.type==="spesa"&&r.date===d).reduce((a,r)=>a+r.amount,0);
+const daysOf=rs=>Array.from(new Set(rs.map(r=>r.date))).sort((a,b)=>a<b?1:-1);
+/* ---------- settimane (per il rimborso km) ---------- */
+const parseIso=s=>{const p=String(s).split("-");return new Date(+p[0],+p[1]-1,+p[2])};
+function addDaysIso(s,n){ const d=parseIso(s); d.setDate(d.getDate()+n); return iso(d); }
+function weekStartIso(s){ const d=parseIso(s); const wd=(d.getDay()+6)%7; d.setDate(d.getDate()-wd); return iso(d); }
+const inRange=(d,a,b)=>d>=a&&d<=b;
+function kmInRange(a,b){ return db.records.filter(r=>r.type==="km"&&inRange(r.date,a,b)).reduce((s,r)=>s+(r.end-r.start),0); }
+function eurInRange(a,b){ return db.records.filter(r=>r.type==="spesa"&&inRange(r.date,a,b)).reduce((s,r)=>s+r.amount,0); }
+function shortDay(s){ return parseIso(s).toLocaleDateString("it-IT",{day:"numeric",month:"short"}); }
+function weekLabel(ws){
+  const a=parseIso(ws), b=parseIso(addDaysIso(ws,6));
+  const m1=a.toLocaleDateString("it-IT",{month:"short"}), m2=b.toLocaleDateString("it-IT",{month:"short"});
+  const sameMonth=a.getMonth()===b.getMonth()&&a.getFullYear()===b.getFullYear();
+  return a.getDate()+(sameMonth?"":" "+m1)+" \u2013 "+b.getDate()+" "+m2;
+}
+function lastKmOf(d){ return db.records.filter(r=>r.type==="km"&&r.date===d).sort((a,b)=>b.ts-a.ts)[0]||null; }
+function tripLabel(r){
+  const same=db.records.filter(x=>x.type==="km"&&x.date===r.date).sort((a,b)=>a.ts-b.ts);
+  const i=same.findIndex(x=>x.id===r.id);
+  return (same.length>1&&i>=0)?("Viaggio "+(i+1)+" \u00b7 "):"";
+}
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("on"); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove("on"),2800); }
+function refreshAll(){ renderOggi(); renderStorico(); renderTabella(); }
+
+/* ---------- today ---------- */
+function renderOggi(){
+  const d=iso(new Date());
+  $("#todayLbl").textContent=new Date().toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+  setOdo(kmOfDay(d));
+  $("#oggiEur").textContent="€ "+eur(eurOfDay(d));
+  const recs=db.records.filter(r=>r.date===d).sort((a,b)=>b.ts-a.ts);
+  $("#oggiCount").textContent=String(recs.length);
+  const ul=$("#oggiLog"); ul.innerHTML="";
+  if(!recs.length){
+    ul.innerHTML='<li class="empty"><b>Nessuna registrazione oggi</b>Fotografa l\u2019odometro all\u2019inizio e alla fine della giornata, oppure uno scontrino.</li>';
+    return;
+  }
+  recs.forEach(r=>ul.appendChild(rowEl(r)));
+}
+
+function rowEl(r,opt){
+  const li=document.createElement("li");
+  li.className="row"+(r.type==="spesa"?" spesa":"");
+  const tag=document.createElement("span"); tag.className="tag"; li.appendChild(tag);
+  if(r.photo){ const img=document.createElement("img"); img.className="thumb"; img.src=r.photo; img.alt=""; li.appendChild(img); }
+  else { const ph=document.createElement("span"); ph.className="thumb ph"; ph.textContent="no foto"; li.appendChild(ph); }
+  const mid=document.createElement("div"); mid.className="mid";
+  const t=document.createElement("div"); t.className="t";
+  t.textContent=(r.type==="km"?tripLabel(r):"")+(r.type==="km"?(r.end-r.start)+" km":r.cat);
+  const s=document.createElement("div"); s.className="s";
+  const parts=[];
+  if(opt&&opt.date) parts.push(dmy(r.date));
+  parts.push(r.type==="km"?(r.start+" \u2192 "+r.end):"scontrino");
+  if(r.note) parts.push(r.note);
+  parts.push(hhmm(r.ts));
+  s.textContent=parts.join(" \u00b7 ");
+  if(r.geo&&r.geo.lat!=null){
+    const gp=document.createElement("span"); gp.className="pin";
+    gp.textContent=(r.geo.name|| (Number(r.geo.lat).toFixed(3)+", "+Number(r.geo.lon).toFixed(3)));
+    s.appendChild(document.createTextNode(" · "));
+    s.appendChild(gp);
+  }
+  mid.appendChild(t); mid.appendChild(s); li.appendChild(mid);
+  if(r.type==="spesa"){ const amt=document.createElement("span"); amt.className="amt"; amt.textContent="€ "+eur(r.amount); li.appendChild(amt); }
+  const del=document.createElement("button"); del.className="del"; del.type="button"; del.textContent="×"; del.setAttribute("aria-label","Elimina");
+  del.addEventListener("click",()=>{ deleteRecord(r); });
+  li.appendChild(del);
+  li.addEventListener("click",e=>{ if(e.target!==del) openEdit(r); });
+  return li;
+}
+function deleteRecord(r){
+  if(!confirm("Eliminare questa registrazione?")) return;
+  db.records=db.records.filter(x=>x.id!==r.id);
+  persist(); refreshAll(); toast("Registrazione eliminata");
+}
+
+/* ---------- storico ---------- */
+let mCursor=new Date();
+let storicoMode="mese";
+function renderStorico(){
+  $("#stMese").setAttribute("aria-pressed",storicoMode==="mese");
+  $("#stSett").setAttribute("aria-pressed",storicoMode==="settimane");
+  const y=mCursor.getFullYear(), m=mCursor.getMonth();
+  const key=y+"-"+String(m+1).padStart(2,"0");
+  $("#mLbl").innerHTML=mCursor.toLocaleDateString("it-IT",{month:"long",year:"numeric"})+'<small>tocca per scegliere il mese</small>';
+  const inMonth=db.records.filter(r=>r.date.slice(0,7)===key);
+  const days=daysOf(inMonth);
+  let km=0,eu=0; days.forEach(d=>{ km+=kmOfDay(d); eu+=eurOfDay(d); });
+  $("#mKm").textContent=String(km);
+  $("#mEur").textContent="€ "+eur(eu);
+  $("#mDays").textContent=String(days.length);
+  $("#mCpk").textContent=km>0?("€ "+eur(eu/km)):"—";
+  const wrap=$("#daysWrap"); wrap.innerHTML="";
+  if(storicoMode==="settimane"){
+    $("#stNote").textContent="Settimane da lunedì a domenica: i km sono quelli dell\u2019intera settimana, anche quando cade a cavallo di due mesi. Tocca una settimana per vedere i singoli viaggi.";
+    renderWeeks(y,m);
+    return;
+  }
+  $("#stNote").textContent="Tocca un giorno per vedere le singole registrazioni. Tocca il nome del mese per saltare a un altro periodo.";
+  if(!days.length){ wrap.innerHTML='<div class="empty"><b>Mese vuoto</b>Non ci sono registrazioni per questo mese.</div>'; return; }
+  days.forEach(d=>{
+    const recs=db.records.filter(r=>r.date===d).sort((a,b)=>a.ts-b.ts);
+    const det=document.createElement("details"); det.className="day";
+    det.innerHTML='<summary><span class="d">'+longIt(d)+'<small>'+recs.length+' registrazion'+(recs.length===1?"e":"i")+'</small></span>'+
+      '<span class="tot">'+kmOfDay(d)+' km<span>€ '+eur(eurOfDay(d))+'</span></span></summary>';
+    const inner=document.createElement("div"); inner.className="inner";
+    recs.forEach(r=>inner.appendChild(rowEl(r)));
+    det.appendChild(inner); wrap.appendChild(det);
+  });
+}
+
+/* settimane del mese: lunedì-domenica, totale km per il rimborso */
+function renderWeeks(y,m){
+  const wrap=$("#daysWrap");
+  const first=iso(new Date(y,m,1)), last=iso(new Date(y,m+1,0));
+  const starts=[];
+  let ws=weekStartIso(first), guard=0;
+  while(ws<=last&&guard++<8){ starts.push(ws); ws=addDaysIso(ws,7); }
+  let tKm=0,tEu=0;
+  starts.forEach(w=>{ tKm+=kmInRange(w,addDaysIso(w,6)); tEu+=eurInRange(w,addDaysIso(w,6)); });
+  const bar=document.createElement("div"); bar.className="wkbar";
+  bar.innerHTML='<span class="k">Km delle<br>settimane</span><span class="v">'+tKm+' km</span><span class="v2">€ '+eur(tEu)+'</span>';
+  wrap.appendChild(bar);
+  if(!starts.length){ wrap.innerHTML+='<div class="empty"><b>Nessuna settimana</b>Non ci sono registrazioni per questo mese.</div>'; return; }
+  starts.forEach(w=>{
+    const b=addDaysIso(w,6);
+    const recs=db.records.filter(r=>inRange(r.date,w,b)).sort((a,c)=>a.date===c.date?a.ts-c.ts:(a.date<c.date?-1:1));
+    const nDays=Array.from(new Set(recs.map(r=>r.date))).length;
+    const k=kmInRange(w,b), e=eurInRange(w,b);
+    const det=document.createElement("details"); det.className="day";
+    det.innerHTML='<summary><span class="d">Settimana '+weekLabel(w)+
+      '<small>lun\u2013dom \u00b7 '+(recs.length?(nDays+' giorn'+(nDays===1?"o":"i")+' \u00b7 '+recs.length+' registrazioni'):'nessuna registrazione')+'</small></span>'+
+      '<span class="tot">'+k+' km<span>€ '+eur(e)+'</span></span></summary>';
+    const inner=document.createElement("div"); inner.className="inner";
+    if(recs.length) recs.forEach(r=>inner.appendChild(rowEl(r,{date:true})));
+    else inner.innerHTML='<div class="empty" style="border:0;padding:12px"><b>Nessun dato</b>Questa settimana non ha registrazioni.</div>';
+    det.appendChild(inner); wrap.appendChild(det);
+  });
+}
+function openMonthPicker(){
+  openSheet("Periodo","Scegli il mese");
+  const body=$("#pBody"); body.innerHTML="";
+  const ul=document.createElement("ul"); ul.className="mlist";
+  const cur=mCursor.getFullYear()+"-"+String(mCursor.getMonth()+1).padStart(2,"0");
+  const now=new Date();
+  const first=db.records.map(r=>r.date.slice(0,7)).sort()[0];
+  let startYear=now.getFullYear(), startMonth=now.getMonth();
+  if(first){ const p=first.split("-"); startYear=+p[0]; startMonth=+p[1]-1; }
+  const total=(now.getFullYear()-startYear)*12+(now.getMonth()-startMonth);
+  for(let i=0;i<=Math.max(total,0);i++){
+    const d=new Date(now.getFullYear(),now.getMonth()-i,1);
+    const k=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
+    const rs=db.records.filter(r=>r.date.slice(0,7)===k);
+    let km=0,eu=0; rs.forEach(r=>{ if(r.type==="km") km+=r.end-r.start; else eu+=r.amount; });
+    const li=document.createElement("li");
+    const b=document.createElement("button"); b.type="button"; if(k===cur) b.setAttribute("aria-current","true");
+    b.innerHTML=d.toLocaleDateString("it-IT",{month:"long",year:"numeric"})+
+      '<small>'+(rs.length?(km+" km · € "+eur(eu)):"vuoto")+'</small>';
+    b.addEventListener("click",()=>{ mCursor=new Date(d.getFullYear(),d.getMonth(),1); closeSheet(); renderStorico(); });
+    li.appendChild(b); ul.appendChild(li);
+  }
+  body.appendChild(ul);
+  const foot=$("#pFoot"); foot.innerHTML="";
+  const b2=document.createElement("button"); b2.className="btn ghost"; b2.type="button"; b2.textContent="Annulla";
+  b2.addEventListener("click",closeSheet); foot.appendChild(b2);
+}
+
+/* ---------- tabella ---------- */
+let tblType="km", tblPeriod="all", tblCat="all";
+function periodsFor(type){
+  const keys=Array.from(new Set(db.records.filter(r=>r.type===type).map(r=>r.date.slice(0,7)))).sort().reverse();
+  return keys;
+}
+function renderTabella(){
+  $("#segKm").setAttribute("aria-pressed",tblType==="km");
+  $("#segSpese").setAttribute("aria-pressed",tblType==="spesa");
+
+  const sel=$("#tblMonth");
+  const keys=periodsFor(tblType);
+  const wanted=tblPeriod;
+  sel.innerHTML="";
+  const optAll=document.createElement("option"); optAll.value="all"; optAll.textContent="Tutti i periodi"; sel.appendChild(optAll);
+  keys.forEach(k=>{
+    const d=new Date(+k.slice(0,4),+k.slice(5,7)-1,1);
+    const o=document.createElement("option"); o.value=k; o.textContent=d.toLocaleDateString("it-IT",{month:"long",year:"numeric"});
+    sel.appendChild(o);
+  });
+  if(wanted!=="all"&&keys.indexOf(wanted)===-1){ tblPeriod="all"; }
+  sel.value=tblPeriod;
+
+  /* filtro per categoria: serve solo nella vista Spese */
+  const catSel=$("#tblCat");
+  const catsOf=Array.from(new Set(db.records.filter(r=>r.type==="spesa"&&r.cat).map(r=>r.cat))).sort((a,b)=>a.localeCompare(b,"it"));
+  catSel.hidden=(tblType!=="spesa");
+  if(tblType==="spesa"){
+    catSel.innerHTML="";
+    const o0=document.createElement("option"); o0.value="all"; o0.textContent="Tutte le categorie"; catSel.appendChild(o0);
+    catsOf.forEach(c=>{ const o=document.createElement("option"); o.value=c; o.textContent=c; catSel.appendChild(o); });
+    if(tblCat!=="all"&&catsOf.indexOf(tblCat)===-1) tblCat="all";
+    catSel.value=tblCat;
+  }
+
+  let recs=db.records.filter(r=>r.type===tblType);
+  if(tblPeriod!=="all") recs=recs.filter(r=>r.date.slice(0,7)===tblPeriod);
+  if(tblType==="spesa"&&tblCat!=="all") recs=recs.filter(r=>r.cat===tblCat);
+  recs.sort((a,b)=> a.date===b.date ? b.ts-a.ts : (a.date<b.date?1:-1));
+
+  const wrap=$("#tblWrap");
+  if(!recs.length){
+    const msg = tblType==="km" ? "Registra i km con le foto dell\u2019odometro."
+      : (tblCat!=="all" ? "Nessuna spesa in questa categoria per il periodo scelto." : "Registra una spesa con la foto dello scontrino.");
+    wrap.innerHTML='<div class="empty" style="border:0"><b>Nessun dato</b>'+msg+'</div>';
+    $("#tblTot").innerHTML="";
+    return;
+  }
+
+  const tbl=document.createElement("table"); tbl.className="tbl";
+  const thead=document.createElement("thead");
+  const hr=document.createElement("tr");
+  const cols = tblType==="km" ? ["Data","Iniziali","Finali","Km","Nota",""] : ["Data","Categoria","Importo","Nota",""];
+  cols.forEach(c=>{ const th=document.createElement("th"); th.textContent=c;
+    if(c==="Iniziali"||c==="Finali"||c==="Importo") th.style.textAlign="right";
+    if(c==="Km") th.style.textAlign="right";
+    hr.appendChild(th); });
+  thead.appendChild(hr); tbl.appendChild(thead);
+
+  const tb=document.createElement("tbody");
+  recs.forEach(r=>{
+    const tr=document.createElement("tr");
+    const tdDate=document.createElement("td"); tdDate.className="dt"; tdDate.textContent=dmy(r.date); tr.appendChild(tdDate);
+    if(tblType==="km"){
+      const a=document.createElement("td"); a.className="num"; a.textContent=r.start; tr.appendChild(a);
+      const b=document.createElement("td"); b.className="num"; b.textContent=r.end; tr.appendChild(b);
+      const k=document.createElement("td"); k.className="kcol"; k.textContent=(r.end-r.start); tr.appendChild(k);
+    } else {
+      const c=document.createElement("td"); c.className="cat"; c.textContent=r.cat; tr.appendChild(c);
+      const e=document.createElement("td"); e.className="ecol"; e.textContent="€ "+eur(r.amount); tr.appendChild(e);
+    }
+    const n=document.createElement("td"); n.className="note"; n.textContent=r.note||"—"; tr.appendChild(n);
+    const x=document.createElement("td");
+    const bx=document.createElement("button"); bx.className="x"; bx.type="button"; bx.textContent="×"; bx.setAttribute("aria-label","Elimina");
+    bx.addEventListener("click",e=>{ e.stopPropagation(); deleteRecord(r); });
+    x.appendChild(bx); tr.appendChild(x);
+    tr.addEventListener("click",e=>{ if(!e.target.closest(".x")) openEdit(r); });
+    tb.appendChild(tr);
+  });
+  tbl.appendChild(tb);
+
+  wrap.innerHTML=""; wrap.appendChild(tbl);
+
+  let km=0,eu=0;
+  recs.forEach(r=>{ if(r.type==="km") km+=r.end-r.start; else eu+=r.amount; });
+  const tot=$("#tblTot");
+  tot.innerHTML = tblType==="km"
+    ? '<div class="tb"><span class="k">Km totali</span><span class="v kmv">'+km+'</span></div>'+
+      '<div class="tb"><span class="k">Giorni</span><span class="v">'+Array.from(new Set(recs.map(r=>r.date))).length+'</span></div>'+
+      '<div class="tb"><span class="k">Registrazioni</span><span class="v">'+recs.length+'</span></div>'
+    : '<div class="tb"><span class="k">Totale spese</span><span class="v moneyv">€ '+eur(eu)+'</span></div>'+
+      '<div class="tb"><span class="k">Media</span><span class="v">€ '+eur(eu/recs.length)+'</span></div>'+
+      '<div class="tb"><span class="k">Registrazioni</span><span class="v">'+recs.length+'</span></div>';
+}
+
+/* ---------- edit ---------- */
+function openEdit(r){
+  openSheet(r.type==="km"?"Correggi km":"Correggi spesa",
+    r.type==="km"?dmy(r.date)+" \u00b7 "+hhmm(r.ts):r.cat+" \u00b7 "+dmy(r.date));
+  const st={
+    type:r.type, photo:r.photo||null, date:r.date, time:hhmm(r.ts),
+    note:r.note||"", start:r.start, end:r.end, amount:r.amount, cat:r.cat, geo:r.geo||null
+  };
+  const body=$("#pBody");
+  function draw(){
+    let h="";
+    h+='<div class="block"><div class="bh"><span class="n">1</span><span class="lbl">Foto</span><span class="opt">facoltativa</span></div>'+
+       '<div class="shot" id="eShot">'+(st.photo?'<img class="preview" src="'+st.photo+'" alt="">':'<div class="cam">Nessuna foto</div><div class="hint">La registrazione pu\u00f2 restare senza foto</div>')+'</div>'+
+       '<div class="pickrow"><button type="button" class="pick" data-ep="camera">'+ICO_CAM+(st.photo?"Sostituisci":"Scatta foto")+'</button>'+
+       '<button type="button" class="pick gal" data-ep="gallery">'+ICO_GAL+(st.photo?"Dalla galleria":"Scegli dalla galleria")+'</button>'+
+       (st.photo?'<button type="button" class="pick gal" data-ep="del">Togli foto</button>':'')+'</div>'+
+       '<div class="prog" id="eProg" style="display:none"><i></i></div>'+
+       '<div class="status" id="eStat"></div></div>';
+
+    h+='<div class="block"><div class="bh"><span class="n">2</span><span class="lbl">Dati</span></div>';
+    if(r.type==="km"){
+      h+='<div class="field"><label>Km iniziali</label><input type="number" inputmode="numeric" id="eStart" value="'+(st.start==null?"":st.start)+'" placeholder="es. 145320"></div>'+
+         '<div class="field"><label>Km finali</label><input type="number" inputmode="numeric" id="eEnd" value="'+(st.end==null?"":st.end)+'" placeholder="es. 145507"></div>';
+    } else {
+      h+='<div class="field"><label>Importo (\u20ac)</label><input type="number" step="0.01" inputmode="decimal" id="eAmt" value="'+(st.amount==null?"":st.amount)+'"></div>'+
+         '<div class="field"><label>Categoria</label><select id="eCat">'+CATS.map(c=>'<option'+(c===st.cat?" selected":"")+'>'+c+'</option>').join("")+'</select></div>';
+    }
+    h+='<div class="field"><label>Data</label><input type="date" id="eDate" value="'+st.date+'"></div>'+
+       '<div class="field"><label>Ora</label><input type="time" id="eTime" value="'+st.time+'"></div>'+
+       '<div class="field"><label>Nota (facoltativa)</label><input type="text" id="eNote" value="'+esc(st.note)+'" placeholder="es. cliente Rossi"></div>'+
+       '<div class="status" id="eHint"></div></div>';
+
+    h+='<div class="block" id="geoBlk"><div class="bh"><span class="n">3</span><span class="lbl">Posizione</span></div>'+geoHtml(st.geo)+'</div>';
+    body.innerHTML=h;
+
+    if(r.type==="km"){
+      const si=$("#eStart"), ei=$("#eEnd");
+      si.addEventListener("input",()=>{ st.start=si.value===""?null:Number(si.value); hint(); });
+      ei.addEventListener("input",()=>{ st.end=ei.value===""?null:Number(ei.value); hint(); });
+    } else {
+      $("#eAmt").addEventListener("input",e=>{ st.amount=e.target.value===""?null:parseFloat(e.target.value); });
+      $("#eCat").addEventListener("change",e=>{ st.cat=e.target.value; });
+    }
+    $("#eDate").addEventListener("change",e=>{ st.date=e.target.value||r.date; });
+    $("#eTime").addEventListener("change",e=>{ st.time=e.target.value||st.time; });
+    $("#eNote").addEventListener("input",e=>{ st.note=e.target.value; });
+
+    $$("[data-ep]",body).forEach(btn=>btn.addEventListener("click",async()=>{
+      const mode=btn.dataset.ep;
+      if(mode==="del"){ st.photo=null; draw(); return; }
+      const f=await pickPhoto(mode); if(!f) return;
+      const prog=$("#eProg"); if(prog) prog.style.display="block";
+      const raw=await readFile(f);
+      st.photo=await shrink(raw,420,0.55);
+      const meta=await exifOfFile(f);
+      if(meta){
+        if(meta.lat!=null){ st.geo={lat:meta.lat,lon:meta.lon,src:"foto",name:null}; reverseGeo(st.geo).then(nm=>{ if(nm&&st.geo) st.geo.name=nm; }); }
+        if(meta.date&&!r.date) { st.date=meta.date; }
+        if(meta.time){ st.time=meta.time; }
+      }
+      draw();
+      const s2=$("#eStat"); if(s2) s2.textContent="Foto aggiornata"+(meta&&meta.time?" \u00b7 scattata alle "+meta.time:"");
+    }));
+    wireGeo($("#geoBlk"),st,draw);
+    hint();
+    function hint(){
+      const el=$("#eHint"); if(!el) return;
+      if(r.type==="km"){
+        const miss = st.start==null||st.end==null;
+        el.textContent = miss ? "Servono entrambi i valori: le foto non sono obbligatorie."
+          : (st.end<st.start ? "I km finali devono essere maggiori o uguali agli iniziali." : "Modificabile in qualsiasi momento.");
+      } else {
+        el.textContent = st.amount>0 ? "Modificabile in qualsiasi momento." : "Inserisci un importo valido.";
+      }
+    }
+  }
+  draw();
+
+  const foot=$("#pFoot"); foot.innerHTML="";
+  const save=document.createElement("button"); save.className="btn primary"; save.type="button"; save.textContent="Salva correzione";
+  save.addEventListener("click",()=>{
+    if(r.type==="km"){
+      if(!(st.start>=0)||!(st.end>=st.start)){ toast("Controlla i valori: i km finali devono superare gli iniziali"); return; }
+      r.start=Number(st.start); r.end=Number(st.end);
+    } else {
+      if(!(st.amount>0)){ toast("Inserisci un importo valido"); return; }
+      r.amount=Number(st.amount); r.cat=st.cat;
+    }
+    r.date=st.date||r.date;
+    r.ts=tsFor(r.date,st.time||hhmm(r.ts));
+    r.note=(st.note||"").trim();
+    r.photo=st.photo||null;
+    r.geo=st.geo||null;
+    persist(); closeSheet(); refreshAll(); toast("Correzione salvata");
+  });
+  foot.appendChild(save);
+  const del=document.createElement("button"); del.className="btn warn"; del.type="button"; del.textContent="Elimina registrazione";
+  del.addEventListener("click",()=>{ if(confirm("Eliminare questa registrazione?")){ db.records=db.records.filter(x=>x.id!==r.id); persist(); closeSheet(); refreshAll(); toast("Registrazione eliminata"); } });
+  foot.appendChild(del);
+  const b2=document.createElement("button"); b2.className="btn ghost"; b2.type="button"; b2.textContent="Annulla";
+  b2.addEventListener("click",closeSheet); foot.appendChild(b2);
+}
+
+/* ---------- export ---------- */
+function toRow(r){
+  return [
+    r.id, r.type, r.date, weekStartIso(r.date), hhmm(r.ts),
+    r.type==="km"?r.start:"", r.type==="km"?r.end:"", r.type==="km"?(r.end-r.start):"",
+    r.type==="spesa"?Number(r.amount).toFixed(2):"", r.type==="spesa"?r.cat:"",
+    r.note||"",
+    r.geo&&r.geo.lat!=null?Number(r.geo.lat).toFixed(6):"",
+    r.geo&&r.geo.lon!=null?Number(r.geo.lon).toFixed(6):"",
+    r.geo&&r.geo.name?r.geo.name:"",
+    r.photo?"si":"no"
+  ];
+}
+function csvEscape(c){ c=String(c==null?"":c); return /[",;\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c }
+function exportCsv(){
+  const HEAD=["id","tipo","data","settimana","ora","km_iniziali","km_finali","km_totali","importo","categoria","note","lat","lon","luogo","foto"];
+  const rows=[HEAD].concat(db.records.slice().sort((a,b)=>a.ts-b.ts).map(toRow));
+  const csv=rows.map(r=>r.map(csvEscape).join(";")).join("\n");
+  const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob); a.download="registro-km-"+iso(new Date())+".csv";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  toast("CSV esportato (aprilo in Excel o Fogli)");
+}
+
+/* ---------- OCR ---------- */
+let tLoaded=null;
+function loadTesseract(){
+  if(tLoaded) return tLoaded;
+  tLoaded=new Promise((res,rej)=>{
+    const s=document.createElement("script");
+    s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+    s.onload=()=>res();
+    s.onerror=()=>rej(new Error("Libreria di lettura non raggiungibile"));
+    document.head.appendChild(s);
+  });
+  return tLoaded;
+}
+async function runOcr(image,lang,onProg,onStat){
+  await loadTesseract();
+  onStat("Preparazione del lettore…");
+  const out=await Tesseract.recognize(image,lang,{logger:m=>{
+    if(m.status==="loading tesseract core"||m.status==="initializing tesseract"||m.status==="loading language traineddata") onStat("Caricamento modello…");
+    if(m.status==="recognizing text"){ onStat("Lettura in corso…"); onProg(m.progress); }
+  }});
+  onProg(1);
+  return out.data.text||"";
+}
+function kmCandidates(text){
+  /* Sul display attuale ci sono due numeri: il TOTALE in alto (intero, 5-6 cifre,
+     es. 157661 km) e il PARZIALE sotto (con i decimali, es. 4270.8 km).
+     Il totale è quello che serve: gli interi da 5-6 cifre vincono, i decimali
+     restano solo come ripiego. */
+  const out=new Map();
+  /* unisce i numeri spezzati dall'OCR: "157 661" e "157.661" -> 157661
+     (il punto seguito da 1-2 cifre resta un decimale: 4270.8) */
+  let norm=text.replace(/(\d{1,3})((?:[ \u00A0'’]\d{3})+)/g,(m,a,b)=>a+b.replace(/[^\d]/g,""));
+  norm=norm.replace(/\b\d{1,3}(?:\.\d{3}){1,2}\b/g,m=>m.replace(/\./g,""));
+  /* l'OCR a volte infila un carattere tra le cifre: 1578/78 -> 157878 */
+  for(let q=0;q<2;q++) norm=norm.replace(/(\d)[\/\\|!\[\]{}](?=\d)/g,"$1");
+  const re=/\d+(?:[.,]\d{1,2})?/g;
+  let m;
+  while((m=re.exec(norm))!==null){
+    const s=m[0];
+    const decimal=/[.,]\d{1,2}$/.test(s);
+    const digits=s.replace(/[^\d]/g,"");
+    if(digits.length<3||digits.length>7) continue;
+    const v=Number(digits);
+    if(!(v>=100&&v<=999999)) continue;
+    const tail=norm.slice(m.index+s.length,m.index+s.length+5).toLowerCase();
+    const nearKm=/^[ \t]*(km|k\b)/.test(tail);
+    let score=0;
+    if(decimal) score-=9;                 // il parziale ha i decimali
+    if(nearKm) score+=5;                  // numero seguito da "km"
+    if(digits.length>=5) score+=6;        // il totale ha 5-6 cifre
+    else if(digits.length===4) score+=1;
+    else score-=3;
+    const old=out.get(v);
+    if(!old||score>old.score) out.set(v,{v:v,dec:decimal,digits:digits.length,score:score});
+  }
+  const list=Array.from(out.values()).sort((a,b)=>b.score-a.score||b.v-a.v);
+  const solid=list.filter(x=>!x.dec&&x.digits>=5);
+  const pool=solid.length?solid:list;
+  return pool.slice(0,4).map(x=>x.v);
+}
+function receiptParse(text){
+  const lines=text.split(/\n/).map(l=>l.trim()).filter(Boolean);
+  let amount=null;
+  const rx=/(?:totale|tot\b|importo|da pagare|total|somma)[^\d\n]{0,14}(\d{1,5}[.,]\d{2})/i;
+  lines.forEach(l=>{ const m=l.match(rx); if(m) amount=parseFloat(m[1].replace(",",".")); });
+  if(amount==null){
+    const all=(text.match(/(\d{1,5}[.,]\d{2})(?!\d)/g)||[]).map(s=>parseFloat(s.replace(",","."))).filter(n=>n>0&&n<20000);
+    if(all.length) amount=Math.max.apply(null,all);
+  }
+  let date=null;
+  const dm=text.match(/(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/);
+  if(dm){ const y=dm[3].length===2?"20"+dm[3]:dm[3]; const d=new Date(+y,+dm[2]-1,+dm[1]); if(!isNaN(d)&&d.getFullYear()>2000) date=iso(d); }
+  const low=text.toLowerCase();
+  let cat="Altro";
+  if(/(benz|gasol|diesel|carburant|eni|q8|tamoil|esso|ip\b|api\b|fuel)/.test(low)) cat="Carburante";
+  else if(/(pedagg|autostrad|telepass|casello)/.test(low)) cat="Pedaggi";
+  else if(/(ristorant|trattoria|bar\b|caff|pizzeria|pranzo|panin|mensa)/.test(low)) cat="Pasti";
+  else if(/(parcheggi|sosta|parking|autorimessa)/.test(low)) cat="Parcheggio";
+  else if(/(hotel|albergo|b&b|pernott)/.test(low)) cat="Pernotto";
+  return {amount:amount,date:date,cat:cat};
+}
+
+/* ---------- camera / galleria ---------- */
+const ICO_CAM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.2l1.1-1.7A1.5 1.5 0 0 1 9.1 3.6h5.8a1.5 1.5 0 0 1 1.3.7L17.3 6h1.2A2.5 2.5 0 0 1 21 8.5v9A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.6"/></svg>';
+const ICO_GAL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="10" r="1.7"/><path d="M21 16.5 15.5 11 7 19.5"/></svg>';
+const ICO_PIN='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-5.7 7-11a7 7 0 1 0-14 0c0 5.3 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>';
+function pickPhoto(mode){
+  return new Promise(res=>{
+    const inp=$(mode==="gallery"?"#gal":"#cam"); inp.value="";
+    inp.onchange=()=>{ const f=inp.files&&inp.files[0]; if(!f){res(null);return} res(f); };
+    inp.click();
+  });
+}
+function readFile(f){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(f); }); }
+
+/* ---------- data dal file EXIF ---------- */
+function readAscii(dv,e,base,le){
+  const count=dv.getUint32(e+4,le);
+  if(count<=0||count>40) return null;
+  const ptr=count>4?base+dv.getUint32(e+8,le):e+8;
+  let s="";
+  for(let i=0;i<count;i++){ const c=dv.getUint8(ptr+i); if(!c) break; s+=String.fromCharCode(c); }
+  return s.trim()||null;
+}
+function readRats(dv,e,base,le,count){
+  const ptr=base+dv.getUint32(e+8,le);
+  const out=[];
+  for(let i=0;i<count;i++){
+    const q=ptr+i*8;
+    if(q+8>dv.byteLength) return null;
+    const num=dv.getUint32(q,le), den=dv.getUint32(q+4,le);
+    if(!den) return null;
+    out.push(num/den);
+  }
+  return out;
+}
+function dmsToDeg(a,ref){
+  if(!a||a.length<3) return null;
+  let d=a[0]+a[1]/60+a[2]/3600;
+  if(ref==="S"||ref==="W") d=-d;
+  return d;
+}
+function parseTiff(dv,base){
+  try{
+    const bom=dv.getUint16(base);
+    const le=(bom===0x4949);
+    const u16=o=>dv.getUint16(o,le), u32=o=>dv.getUint32(o,le);
+    if(u16(base+2)!==0x002A) return null;
+    const ifd0=base+u32(base+4);
+    if(ifd0+2>dv.byteLength) return null;
+    let dateStr=null, exifIfd=0, gpsIfd=0;
+    const n0=u16(ifd0);
+    for(let i=0;i<n0&&i<80;i++){
+      const e=ifd0+2+i*12;
+      if(e+12>dv.byteLength) break;
+      const tag=u16(e);
+      if(tag===0x0132) dateStr=readAscii(dv,e,base,le)||dateStr;
+      if(tag===0x8769) exifIfd=base+u32(e+8);
+      if(tag===0x8825) gpsIfd=base+u32(e+8);
+    }
+    if(exifIfd&&exifIfd+2<=dv.byteLength){
+      const ne=u16(exifIfd);
+      for(let i=0;i<ne&&i<80;i++){
+        const e=exifIfd+2+i*12;
+        if(e+12>dv.byteLength) break;
+        if(u16(e)===0x9003){ const x=readAscii(dv,e,base,le); if(x) dateStr=x; }
+      }
+    }
+    let lat=null, lon=null;
+    if(gpsIfd&&gpsIfd+2<=dv.byteLength){
+      const ng=u16(gpsIfd);
+      let latR="N", lonR="E", la=null, lo=null;
+      for(let i=0;i<ng&&i<40;i++){
+        const e=gpsIfd+2+i*12;
+        if(e+12>dv.byteLength) break;
+        const tag=u16(e);
+        if(tag===0x0001) latR=readAscii(dv,e,base,le)||latR;
+        else if(tag===0x0002) la=readRats(dv,e,base,le,3);
+        else if(tag===0x0003) lonR=readAscii(dv,e,base,le)||lonR;
+        else if(tag===0x0004) lo=readRats(dv,e,base,le,3);
+      }
+      lat=dmsToDeg(la,latR); lon=dmsToDeg(lo,lonR);
+      if(lat!=null&&(lat<-90||lat>90)) lat=null;
+      if(lon!=null&&(lon<-180||lon>180)) lon=null;
+      if(lat==null||lon==null){ lat=null; lon=null; }
+    }
+    return {date:dateStr,lat:lat,lon:lon};
+  }catch(e){ return null; }
+}
+function exifFromBuffer(buf){
+  try{
+    const dv=new DataView(buf);
+    if(dv.byteLength<4||dv.getUint16(0)!==0xFFD8) return null;
+    let off=2;
+    while(off+4<=dv.byteLength){
+      if(dv.getUint8(off)!==0xFF){ off++; continue; }
+      const marker=dv.getUint8(off+1);
+      if(marker===0xD8||marker===0xD9||(marker>=0xD0&&marker<=0xD7)){ off+=2; continue; }
+      if(marker===0xDA) break;
+      const len=dv.getUint16(off+2);
+      if(len<2) break;
+      if(marker===0xE1){
+        const st=off+4;
+        if(dv.byteLength>st+8&&dv.getUint32(st)===0x45786966&&dv.getUint16(st+4)===0){
+          const d=parseTiff(dv,st+6);
+          if(d&&(d.date||d.lat!=null)) return d;
+        }
+      }
+      off+=2+len;
+    }
+  }catch(e){}
+  return null;
+}
+function exifStrToIso(x){
+  if(!x) return null;
+  const m=x.match(/(\d{4})[:\-\/](\d{2})[:\-\/](\d{2})/);
+  if(!m) return null;
+  const y=+m[1], mo=+m[2], d=+m[3];
+  if(y<2000||y>2100||mo<1||mo>12||d<1||d>31) return null;
+  return y+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0");
+}
+function exifStrTime(x){
+  if(!x) return null;
+  const m=x.match(/^\d{4}[:\-\/]\d{2}[:\-\/]\d{2}[ T](\d{1,2}):(\d{2})/);
+  if(!m) return null;
+  const h=+m[1], mi=+m[2];
+  if(h>23||mi>59) return null;
+  return String(h).padStart(2,"0")+":"+String(mi).padStart(2,"0");
+}
+/* restituisce {date,time,lat,lon,source} oppure null */
+function exifOfFile(f){
+  return new Promise(res=>{
+    const name=(f.name||"").toLowerCase();
+    const heic=/\.(heic|heif)$/.test(name)||f.type==="image/heic"||f.type==="image/heif";
+    const fallback=()=>{
+      if(f.lastModified){
+        const d=new Date(f.lastModified);
+        if(d.getFullYear()>2000) return res({date:iso(d),time:null,lat:null,lon:null,source:"data del file"});
+      }
+      res(null);
+    };
+    if(heic) return fallback();
+    const slice=f.slice(0,256*1024);
+    const r=new FileReader();
+    r.onload=()=>{
+      const raw=exifFromBuffer(r.result);
+      const ds=exifStrToIso(raw&&raw.date);
+      const lat=raw&&raw.lat!=null?raw.lat:null, lon=raw&&raw.lon!=null?raw.lon:null;
+      if(ds) return res({date:ds,time:exifStrTime(raw.date),lat:lat,lon:lon,source:"scatto della foto"});
+      if(lat!=null||lon!=null) return res({date:null,time:null,lat:lat,lon:lon,source:"scatto della foto"});
+      fallback();
+    };
+    r.onerror=fallback;
+    try{ r.readAsArrayBuffer(slice); }catch(e){ fallback(); }
+  });
+}
+/* prepara la zona del display per l'OCR: ritaglio centrale, scala di grigi,
+   autocontrasto e inversione (cifre chiare su fondo scuro -> testo nero su bianco) */
+function prepOcr(dataUrl){
+  return new Promise(res=>{
+    const img=new Image();
+    img.onload=()=>{
+      try{
+        const sx=Math.round(img.width*0.40), sy=Math.round(img.height*0.30);
+        const sw=Math.max(1,Math.round(img.width*0.26)), sh=Math.max(1,Math.round(img.height*0.28));
+        const scale=Math.min(3.5,Math.max(1,1200/sw));
+        const c=document.createElement("canvas");
+        c.width=Math.max(1,Math.round(sw*scale)); c.height=Math.max(1,Math.round(sh*scale));
+        const ctx=c.getContext("2d");
+        ctx.drawImage(img,sx,sy,sw,sh,0,0,c.width,c.height);
+        const id=ctx.getImageData(0,0,c.width,c.height), d=id.data, n=c.width*c.height;
+        const g=new Uint8Array(n), hist=new Uint32Array(256);
+        for(let i=0,p=0;i<d.length;i+=4,p++){
+          const v=(d[i]*299+d[i+1]*587+d[i+2]*114)/1000|0;
+          g[p]=v; hist[v]++;
+        }
+        const cut=Math.max(1,Math.round(n*0.02));
+        let acc=0, lo=0, hi=255;
+        for(let v=0;v<256;v++){ acc+=hist[v]; if(acc>=cut){ lo=v; break; } }
+        acc=0; for(let v=255;v>=0;v--){ acc+=hist[v]; if(acc>=cut){ hi=v; break; } }
+        const span=Math.max(8,hi-lo);
+        for(let i=0,p=0;i<d.length;i+=4,p++){
+          let v=Math.round((g[p]-lo)*255/span);
+          v=v<0?0:(v>255?255:v);
+          v=255-v;
+          d[i]=d[i+1]=d[i+2]=v; d[i+3]=255;
+        }
+        ctx.putImageData(id,0,0);
+        res(c.toDataURL("image/png"));
+      }catch(e){ res(dataUrl); }
+    };
+    img.onerror=()=>res(dataUrl);
+    img.src=dataUrl;
+  });
+}
+function shrink(dataUrl,max,q){  return new Promise(res=>{
+    const img=new Image();
+    img.onload=()=>{
+      const s=Math.min(1,max/Math.max(img.width,img.height));
+      const c=document.createElement("canvas");
+      c.width=Math.max(1,Math.round(img.width*s)); c.height=Math.max(1,Math.round(img.height*s));
+      c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+      res(c.toDataURL("image/jpeg",q));
+    };
+    img.onerror=()=>res(dataUrl);
+    img.src=dataUrl;
+  });
+}
+
+/* ---------- sheet ---------- */
+function openSheet(eye,title){ $("#pEye").textContent=eye; $("#pTitle").textContent=title; $("#sheet").hidden=false; $("#panel").classList.add("in"); }
+function closeSheet(){ $("#sheet").hidden=true; $("#panel").classList.remove("in"); $("#pBody").innerHTML=""; $("#pFoot").innerHTML=""; }
+$$("[data-close]",$("#sheet")).forEach(b=>b.addEventListener("click",closeSheet));
+
+/* --- KM --- */
+function openKm(){
+  const today=iso(new Date());
+  const prev=lastKmOf(today);
+  const st={start:{v:prev?prev.end:null,photo:null,cands:[],auto:prev?prev.end:null},end:{v:null,photo:null,cands:[]},
+    date:today,dateSrc:"none",time:null,geo:null,hint:""};
+  openSheet("Registrazione km",prev?"Nuovo viaggio":"Odometro");
+  renderKm(st);
+  autoGeo(st,()=>renderKm(st));
+}
+/* prende la posizione senza chiedere permessi se sono già stati dati */
+async function autoGeo(st,redraw){
+  try{
+    if(!navigator.geolocation||!navigator.permissions||st.geo) return;
+    const q=await navigator.permissions.query({name:"geolocation"});
+    if(q.state!=="granted") return;
+    const p=await getPos();
+    if(!p||st.geo) return;
+    st.geo={lat:p.lat,lon:p.lon,acc:p.acc,src:"gps",name:null};
+    redraw();
+    const nm=await reverseGeo(st.geo);
+    if(nm&&st.geo){ st.geo.name=nm; const el=document.getElementById("geoName"); if(el) el.textContent=nm; }
+  }catch(e){}
+}
+function renderKm(st){
+  const body=$("#pBody"), foot=$("#pFoot"); body.innerHTML="";
+  /* la data viene per prima: con le foto dalla galleria manca spesso e va inserita a mano */
+  const need=st.dateSrc==="none"||st.dateSrc==="file";
+  const dblk=document.createElement("div"); dblk.className="block"+(need?" needs":"");
+  dblk.innerHTML='<div class="bh"><span class="n">1</span><span class="lbl">Data della registrazione</span></div>'+
+    '<div class="field'+(need?" needs":"")+'"><label>Data</label><input type="date" id="kmDate" value="'+st.date+'"></div>'+
+    '<div class="quickrow"><button type="button" class="chip q" data-q="oggi">Oggi</button>'+
+      '<button type="button" class="chip q" data-q="ieri">Ieri</button></div>'+
+    '<div class="status'+(need?" warn":"")+'" id="kmDateInfo">'+kmDateMsg(st)+'</div>'+
+    '<div class="status" id="kmPrev">'+kmPrevMsg(st)+'</div>';
+  body.appendChild(dblk);
+  const refreshDate=()=>{
+    dblk.className="block";
+    const fd=$("#kmDate")?$("#kmDate").closest(".field"):null; if(fd) fd.className="field";
+    const inf=$("#kmDateInfo"); if(inf){ inf.className="status"; inf.textContent=kmDateMsg(st); }
+    const pv=$("#kmPrev"); if(pv) pv.textContent=kmPrevMsg(st);
+    /* primo viaggio di una giornata già registrata: parte dagli ultimi km finali */
+    const last=lastKmOf(st.date);
+    const si=$('[data-i="start"]',$("#pBody"));
+    if(last&&(st.start.v==null||st.start.v===st.start.auto)){ st.start.v=last.end; st.start.auto=last.end; if(si) si.value=last.end; }
+    else if(!last&&st.start.v===st.start.auto&&st.start.auto!=null){ st.start.v=null; st.start.auto=null; if(si) si.value=""; }
+    syncFoot(st);
+    const h=$("#kmHint"); if(h) h.textContent=kmMissingMsg(st);
+  };
+  $("#kmDate").addEventListener("change",e=>{
+    st.date=e.target.value||iso(new Date());
+    st.dateSrc="manual";
+    refreshDate();
+  });
+  $$("[data-q]",dblk).forEach(btn=>btn.addEventListener("click",()=>{
+    const d=new Date();
+    if(btn.dataset.q==="ieri") d.setDate(d.getDate()-1);
+    st.date=iso(d); st.dateSrc="manual";
+    const inp=$("#kmDate"); if(inp) inp.value=st.date;
+    refreshDate();
+  }));
+  ["start","end"].forEach((k,i)=>{
+    const b=document.createElement("div"); b.className="block";
+    b.innerHTML='<div class="bh"><span class="n">'+(i+2)+'</span><span class="lbl">'+(k==="start"?"Km iniziali":"Km finali")+'</span>'+(st[k].meta&&st[k].meta.time?'<span class="tm">ore '+st[k].meta.time+'</span>':'')+'<span class="opt">foto facoltativa</span></div>'+
+      '<div class="shot" data-k="'+k+'">'+
+        (st[k].photo?'<img class="preview" src="'+st[k].photo+'" alt="">':'<div class="cam">'+(k==="start"?"Odometro a inizio giornata":"Odometro a fine giornata")+'</div><div class="hint">Inquadra il contachilometri: serve il numero in alto (totale), non quello con i decimali</div><div class="hint">Puoi anche non usare la foto: scrivi il valore a mano</div>')+
+      '</div>'+
+      '<div class="pickrow"><button type="button" class="pick" data-pick="camera">'+ICO_CAM+'Scatta foto</button>'+
+      '<button type="button" class="pick gal" data-pick="gallery">'+ICO_GAL+(st[k].photo?"Cambia foto":"Dalla galleria")+'</button></div>'+
+      '<div class="cands" data-c="'+k+'"></div>'+
+      '<div class="field"><label>Valore letto (km)</label><input type="number" inputmode="numeric" pattern="[0-9]*" data-i="'+k+'" value="'+(st[k].v==null?"":st[k].v)+'" placeholder="es. 145320"></div>'+
+      '<div class="prog" data-p="'+k+'" style="display:none"><i></i></div>'+
+      '<div class="status" data-s="'+k+'"></div>';
+    body.appendChild(b);
+    $(".shot",b).addEventListener("click",()=>shoot(k,st,"camera"));
+    $$(".pick",b).forEach(btn=>btn.addEventListener("click",e=>{ e.stopPropagation(); shoot(k,st,btn.dataset.pick); }));
+    const cands=$(".cands",b);
+    st[k].cands.forEach((v,i)=>{
+      const chip=document.createElement("button"); chip.type="button"; chip.dataset.v=v; chip.className="chip"+(st[k].v===v?" sel":"");
+      chip.innerHTML=v+(i===0?'<small>totale</small>':'');
+      chip.addEventListener("click",()=>{
+        st[k].v=v; st[k].auto=null;
+        const inp=$('[data-i="'+k+'"]',$("#pBody")); if(inp) inp.value=v;
+        $$(".chip",cands).forEach(c=>c.classList.toggle("sel",c.dataset.v===String(v)));
+        syncFoot(st);
+        const h=$("#kmHint"); if(h) h.textContent=kmMissingMsg(st);
+      });
+      cands.appendChild(chip);
+    });
+    const inp=$("input",b);
+    inp.addEventListener("input",()=>{
+      st[k].v=inp.value===""?null:Number(inp.value); st[k].auto=null;
+      syncFoot(st);
+      const h=$("#kmHint"); if(h) h.textContent=kmMissingMsg(st);
+    });
+  });
+  const gblk=document.createElement("div"); gblk.className="block"; gblk.id="geoBlk";
+  gblk.innerHTML='<div class="bh"><span class="n">4</span><span class="lbl">Posizione</span></div>'+geoHtml(st.geo);
+  body.appendChild(gblk);
+  wireGeo(gblk,st,()=>renderKm(st));
+  const hint=document.createElement("div"); hint.className="status"; hint.id="kmHint";
+  hint.textContent=kmMissingMsg(st);
+  body.appendChild(hint);
+  const mnote=document.createElement("p"); mnote.className="note";
+  mnote.textContent="Più viaggi nello stesso giorno: ogni viaggio è una registrazione a sé e i km si sommano.";
+  body.appendChild(mnote);
+
+  foot.innerHTML="";
+  const ok=st.start.v!=null&&st.end.v!=null&&st.end.v>=st.start.v;
+  const b1=document.createElement("button"); b1.className="btn primary"; b1.type="button"; b1.textContent="Salva viaggio"; b1.disabled=!ok;
+  b1.addEventListener("click",()=>{
+    const rec={id:uid(),type:"km",date:st.date,ts:tsFor(st.date,st.time),start:st.start.v,end:st.end.v,
+      photo:st.start.thumb||st.end.thumb||null,
+      note:(st.start.meta&&st.start.meta.time?"inizio "+st.start.meta.time:"")+(st.end.meta&&st.end.meta.time?(st.start.meta&&st.start.meta.time?" · ":"")+"fine "+st.end.meta.time:""),
+      geo:st.geo||null};
+    db.records.push(rec); persist(); closeSheet();
+    refreshAll(); setOdo(kmOfDay(iso(new Date())));
+    const run=Math.round(st.end.v-st.start.v);
+    toast("Viaggio salvato: "+run+" km"+(st.date!==iso(new Date())?" · "+dmy(st.date):"")+" · totale del giorno "+kmOfDay(st.date)+" km");
+  });
+  foot.appendChild(b1);
+  const b2=document.createElement("button"); b2.className="btn ghost"; b2.type="button"; b2.textContent="Annulla";
+  b2.addEventListener("click",closeSheet); foot.appendChild(b2);
+}
+function kmMissingMsg(st){
+  const a=st.start.v==null, b=st.end.v==null;
+  if(a&&b) return "Servono solo i due valori: le foto non sono obbligatorie.";
+  if(a) return "Manca il valore dei km iniziali \u2014 puoi anche non avere la foto.";
+  if(b) return "Manca il valore dei km finali \u2014 puoi anche non avere la foto.";
+  if(st.end.v<st.start.v) return "I km finali devono essere maggiori o uguali agli iniziali.";
+  return "Pronto: puoi salvare anche senza foto.";
+}
+function syncFoot(st){
+  const b=$(".btn.primary",$("#pFoot"));
+  if(b) b.disabled=!(st.start.v!=null&&st.end.v!=null&&st.end.v>=st.start.v);
+}
+function kmDateMsg(st){
+  const a=st.start.meta, b=st.end.meta;
+  const ora=m=>m&&m.time?" (ore "+m.time+")":"";
+  if(!a&&!b&&st.dateSrc==="none") return "Data da confermare: se la foto contiene i metadati viene letta da sola, altrimenti scegli Oggi/Ieri o inseriscila a mano.";
+  if(a&&b&&a.date&&b.date&&a.date!==b.date){
+    return "Attenzione: la foto iniziale è del "+dmy(a.date)+ora(a)+" e quella finale del "+dmy(b.date)+ora(b)+". Data registrata: "+dmy(st.date)+".";
+  }
+  if(a&&b&&a.date&&b.date&&a.date===b.date&&a.time&&b.time&&b.time<a.time){
+    return "Attenzione: la foto finale risulta scattata alle "+b.time+", prima di quella iniziale ("+a.time+"). Controlla di non averle invertite.";
+  }
+  if(st.dateSrc==="manual") return "Data inserita a mano: "+dmy(st.date)+".";
+  if(st.dateSrc==="exif"){ const m=b||a; return "Data"+(m&&m.time?" e ora":"")+" letta dalla foto: "+dmy(st.date)+(m&&m.time?", ore "+m.time:"")+" — controlla che sia corretta."; }
+  if(st.dateSrc==="file") return "La foto non contiene la data: ho preso quella del file ("+dmy(st.date)+"), che spesso non è il giorno dello scatto. Correggila qui sopra.";
+  return "La foto non contiene la data, come spesso accade con le immagini dalla galleria. Inserisci la data corretta qui sopra.";
+}
+function kmPrevMsg(st){
+  const rs=db.records.filter(r=>r.type==="km"&&r.date===st.date);
+  if(!rs.length) return "";
+  const km=rs.reduce((s,r)=>s+(r.end-r.start),0);
+  const last=rs.slice().sort((a,b)=>b.ts-a.ts)[0];
+  return (rs.length===1?"C\u2019è già un viaggio":"Ci sono già "+rs.length+" viaggi")+" in questa data ("+km+" km in totale). Questo sarà il viaggio n. "+(rs.length+1)+": parte da "+last.end+" km.";
+}
+async function shoot(k,st,mode){
+  const f=await pickPhoto(mode||"camera"); if(!f) return;
+  const meta=await exifOfFile(f);
+  const raw=await readFile(f);
+  const big=await shrink(raw,1400,0.85); st[k].photo=big;
+  st[k].thumb=await shrink(raw,420,0.55);
+  if(meta){
+    st[k].meta=meta;
+    if(meta.date && st.dateSrc!=="manual"){
+      st.date=meta.date;
+      st.dateSrc=(meta.source==="data del file")?"file":"exif";
+    }
+    if(meta.time) st.time=meta.time;
+    if(meta.lat!=null && !st.geo) st.geo={lat:meta.lat,lon:meta.lon,src:"foto",name:null};
+  }
+  if(meta&&meta.lat!=null) reverseGeo(st.geo).then(nm=>{ if(nm&&st.geo&&st.geo.src==="foto") st.geo.name=nm; });
+  renderKm(st);
+  const prog=$('[data-p="'+k+'"]',$("#pBody")), bar=prog.querySelector("i"), stat=$('[data-s="'+k+'"]',$("#pBody"));
+  prog.style.display="block"; stat.textContent="";
+  const onP=p=>{ bar.style.width=Math.round(p*100)+"%"; };
+  const onS=s=>{ stat.textContent=s; };
+  try{
+    let cands=[];
+    const pre=await prepOcr(big);
+    let text=await runOcr(pre,"eng",onP,onS);
+    cands=kmCandidates(text);
+    if(!cands.length){
+      text=await runOcr(big,"eng",onP,onS);   // ripiego: foto intera
+      cands=kmCandidates(text);
+    }
+    st[k].cands=cands;
+    if(cands.length && (st[k].v==null||st[k].v===st[k].auto)){ st[k].v=cands[0]; st[k].auto=null; }
+    renderKm(st);
+    $('[data-s="'+k+'"]',$("#pBody")).textContent=cands.length?("Ho letto "+cands[0]+" km — controlla che sia il totale (numero in alto), non il parziale."):"Numero non riconosciuto: inseriscilo a mano";
+  }catch(err){
+    renderKm(st);
+    $('[data-s="'+k+'"]',$("#pBody")).textContent="Lettura automatica non disponibile: inserisci il valore a mano";
+  }
+}
+
+/* --- SPESA --- */
+function openSpesa(){
+  const st={photo:null,thumb:null,amount:null,date:iso(new Date()),cat:"Carburante",note:"",time:null,geo:null,dateInfo:""};
+  openSheet("Nuova spesa","Scontrino");
+  renderSpesa(st);
+}
+function renderSpesa(st){
+  const body=$("#pBody"), foot=$("#pFoot");
+  body.innerHTML=
+    '<div class="block"><div class="bh"><span class="n">1</span><span class="lbl">Foto dello scontrino</span><span class="opt">facoltativa</span></div>'+
+      '<div class="shot" id="shotS">'+(st.photo?'<img class="preview" src="'+st.photo+'" alt="">':'<div class="cam">Scontrino</div><div class="hint">Inquadra tutto lo scontrino, data e totale leggibili</div>')+'</div>'+
+      '<div class="pickrow"><button type="button" class="pick" id="pickCam">'+ICO_CAM+'Scatta foto</button>'+
+      '<button type="button" class="pick gal" id="pickGal">'+ICO_GAL+(st.photo?"Cambia foto":"Dalla galleria")+'</button></div>'+
+      '<div class="prog" id="progS" style="display:none"><i></i></div>'+
+      '<div class="status" id="statS"></div>'+
+      '<div class="hint" style="margin-top:4px">Puoi salvare anche senza foto: inserisci i dati a mano.</div>'+
+    '</div>'+
+    '<div class="block"><div class="bh"><span class="n">2</span><span class="lbl">Dati del documento</span></div>'+
+      '<div class="field"><label>Importo (\u20ac)</label><input type="number" step="0.01" inputmode="decimal" id="inpAmt" value="'+(st.amount==null?"":st.amount)+'" placeholder="0,00"></div>'+
+      '<div class="field"><label>Data</label><input type="date" id="inpDate" value="'+st.date+'"></div>'+
+      '<div class="status" id="dateInfo">'+esc(st.dateInfo||"")+'</div>'+
+      '<div class="field"><label>Categoria</label><select id="inpCat">'+
+        CATS.map(c=>'<option'+(c===st.cat?" selected":"")+'>'+c+'</option>').join("")+
+      '</select></div>'+
+      '<div class="field"><label>Nota (facoltativa)</label><input type="text" id="inpNote" value="'+esc(st.note)+'" placeholder="es. cliente Rossi"></div>'+
+    '</div>'+
+    '<div class="block" id="geoBlk"><div class="bh"><span class="n">3</span><span class="lbl">Posizione</span></div>'+geoHtml(st.geo)+'</div>';
+  $("#shotS").addEventListener("click",()=>shootS(st,"camera"));
+  $("#pickCam").addEventListener("click",()=>shootS(st,"camera"));
+  $("#pickGal").addEventListener("click",()=>shootS(st,"gallery"));
+  $("#inpAmt").addEventListener("input",e=>{ st.amount=e.target.value===""?null:parseFloat(e.target.value); syncFootS(st); });
+  $("#inpDate").addEventListener("change",e=>{ st.date=e.target.value||iso(new Date()); });
+  $("#inpCat").addEventListener("change",e=>{ st.cat=e.target.value; });
+  $("#inpNote").addEventListener("input",e=>{ st.note=e.target.value; });
+  wireGeo($("#geoBlk"),st,()=>renderSpesa(st));
+  foot.innerHTML="";
+  const b1=document.createElement("button"); b1.className="btn primary"; b1.id="saveS"; b1.type="button"; b1.textContent="Salva spesa";
+  b1.disabled=!(st.amount>0);
+  b1.addEventListener("click",()=>{
+    const rec={id:uid(),type:"spesa",date:st.date,ts:tsFor(st.date,st.time),amount:st.amount,cat:st.cat,
+      note:(st.note||"").trim(),photo:st.thumb||null,geo:st.geo||null};
+    db.records.push(rec); persist(); closeSheet(); refreshAll();
+    toast("Spesa salvata: \u20ac "+eur(st.amount)+(st.date!==iso(new Date())?" \u00b7 "+dmy(st.date):""));
+  });
+  foot.appendChild(b1);
+  const b2=document.createElement("button"); b2.className="btn ghost"; b2.type="button"; b2.textContent="Annulla";
+  b2.addEventListener("click",closeSheet); foot.appendChild(b2);
+}
+function syncFootS(st){ const b=$("#saveS"); if(b) b.disabled=!(st.amount>0); }
+async function shootS(st,mode){
+  const f=await pickPhoto(mode||"camera"); if(!f) return;
+  const meta=await exifOfFile(f);
+  const raw=await readFile(f);
+  const big=await shrink(raw,1500,0.85); st.photo=big;
+  st.thumb=await shrink(raw,420,0.55);
+  if(meta){
+    if(meta.date) st.date=meta.date;
+    if(meta.time) st.time=meta.time;
+    if(meta.lat!=null) st.geo={lat:meta.lat,lon:meta.lon,src:"foto",name:null};
+    if(meta.date) st.dateInfo="Data"+(meta.time?" e ora":"")+" letta dalla foto ("+meta.source+"): "+dmy(meta.date)+(meta.time?", ore "+meta.time:"")+" — controlla che sia corretta.";
+    else st.dateInfo="La foto non contiene la data: inseriscila a mano (oppure la leggo dallo scontrino).";
+  }
+  renderSpesa(st);
+  const prog=$("#progS"), bar=$("#progS i"), stat=$("#statS");
+  prog.style.display="block"; stat.textContent="";
+  try{
+    const text=await runOcr(big,"ita",p=>{ bar.style.width=Math.round(p*100)+"%"; },s=>{ stat.textContent=s; });
+    const p=receiptParse(text);
+    if(p.amount!=null) st.amount=p.amount;
+    if(p.date){ st.date=p.date; st.dateInfo="Data letta dallo scontrino: "+dmy(p.date)+" — controlla che sia corretta."; }
+    if(p.cat) st.cat=p.cat;
+    renderSpesa(st);
+    const got=[];
+    if(p.amount!=null) got.push("importo");
+    if(p.date) got.push("data");
+    $("#statS").textContent=got.length?("Riconosciuti: "+got.join(" e ")+". Controlla e correggi se serve."):"Dati non riconosciuti: inseriscili a mano";
+  }catch(err){
+    renderSpesa(st);
+    $("#statS").textContent="Lettura automatica non disponibile: inserisci i dati a mano";
+  }
+}
+
+/* ---------- nav ---------- */
+function show(v){
+  $("#viewOggi").hidden=(v!=="oggi");
+  $("#viewStorico").hidden=(v!=="storico");
+  $("#viewTabella").hidden=(v!=="tabella");
+  $("#tabOggi").setAttribute("aria-selected",v==="oggi");
+  $("#tabStorico").setAttribute("aria-selected",v==="storico");
+  $("#tabTabella").setAttribute("aria-selected",v==="tabella");
+  if(v==="storico") renderStorico();
+  if(v==="tabella") renderTabella();
+}
+$("#tabOggi").addEventListener("click",()=>show("oggi"));
+$("#tabStorico").addEventListener("click",()=>show("storico"));
+$("#tabTabella").addEventListener("click",()=>show("tabella"));
+$("#mPrev").addEventListener("click",()=>{ mCursor.setMonth(mCursor.getMonth()-1); renderStorico(); });
+$("#mNext").addEventListener("click",()=>{ mCursor.setMonth(mCursor.getMonth()+1); renderStorico(); });
+$("#mLbl").addEventListener("click",openMonthPicker);
+$("#btnKm").addEventListener("click",openKm);
+$("#btnSpesa").addEventListener("click",openSpesa);
+$("#segKm").addEventListener("click",()=>{ tblType="km"; renderTabella(); });
+$("#segSpese").addEventListener("click",()=>{ tblType="spesa"; renderTabella(); });
+$("#tblMonth").addEventListener("change",e=>{ tblPeriod=e.target.value; renderTabella(); });
+$("#tblCat").addEventListener("change",e=>{ tblCat=e.target.value; renderTabella(); });
+$("#stMese").addEventListener("click",()=>{ storicoMode="mese"; renderStorico(); });
+$("#stSett").addEventListener("click",()=>{ storicoMode="settimane"; renderStorico(); });
+$("#exportCsv").addEventListener("click",exportCsv);
+$("#wipe").addEventListener("click",()=>{
+  if(confirm("Svuotare tutto il registro? L\u2019operazione non si pu\u00f2 annullare.")){
+    db={records:[]}; persist(); refreshAll(); toast("Registro svuotato");
+  }
+});
+$("#seedDemo").addEventListener("click",seed);
+
+function seed(){
+  const now=new Date(), base=145208, cats=["Carburante","Pedaggi","Pasti","Parcheggio","Altro"];
+  let km=base;
+  for(let i=6;i>=0;i--){
+    const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()-i);
+    const key=iso(d), t0=new Date(d); t0.setHours(8,10,0,0);
+    const run=48+Math.round(Math.random()*180);
+    db.records.push({id:uid(),type:"km",date:key,ts:t0.getTime(),start:km,end:km+run,photo:null});
+    km+=run;
+    if(i%2===0){ /* secondo viaggio nello stesso giorno */
+      const run2=18+Math.round(Math.random()*95);
+      db.records.push({id:uid(),type:"km",date:key,ts:t0.getTime()+3*3600*1000,start:km,end:km+run2,photo:null});
+      km+=run2;
+    }
+    const n=1+Math.floor(Math.random()*2);
+    for(let j=0;j<n;j++){
+      const amt=Math.round((6+Math.random()*70)*100)/100;
+      db.records.push({id:uid(),type:"spesa",date:key,ts:t0.getTime()+60000*(j+1),amount:amt,cat:cats[Math.floor(Math.random()*cats.length)],photo:null});
+    }
+  }
+  persist(); refreshAll(); show("tabella");
+  toast("Caricati 7 giorni di esempio");
+}
+
+/* ---------- boot ---------- */
+buildOdo();
+refreshAll();
+if(!db.records.length) setTimeout(()=>toast("Anteprima vuota: tocca \u201cCarica dati di esempio\u201d nella scheda Tabella"),700);
+})();
+</script>
+<script>
+/* installazione come app su iPhone: senza rete resta comunque disponibile */
+if("serviceWorker" in navigator && location.protocol==="https:"){
+  addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });
+}
+</script>
+</body>
+</html>
