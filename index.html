@@ -286,7 +286,7 @@ a.pick{text-decoration:none}
   <div class="actions">
     <button class="btn km" id="btnKm">
       <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.2l1.1-1.7A1.5 1.5 0 0 1 9.1 3.6h5.8a1.5 1.5 0 0 1 1.3.7L17.3 6h1.2A2.5 2.5 0 0 1 21 8.5v9A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.6"/></svg>
-      <span>Fotografa odometro<span class="sub">km iniziali e finali · anche più viaggi al giorno</span></span>
+      <span>Fotografa odometro<span class="sub">una lettura alla volta · i km si calcolano da soli</span></span>
     </button>
     <button class="btn money" id="btnSpesa">
       <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5 4.5 5h15L21 7.5v11L19.5 21h-15z"/><path d="M7 3.5v3M17 3.5v3M8.5 12h7M8.5 15.5h4"/></svg>
@@ -331,6 +331,7 @@ a.pick{text-decoration:none}
   <div class="totbar" id="tblTot"></div>
   <div class="tools">
     <button class="tbtn" id="exportCsv">Esporta in CSV</button>
+    <button class="tbtn" id="recalcKm">Ricalcola km</button>
     <button class="tbtn" id="seedDemo">Carica dati di esempio</button>
     <button class="tbtn danger" id="wipe">Svuota il registro</button>
   </div>
@@ -383,7 +384,7 @@ function tsFor(date,time){
   const d=new Date(+q[0],+q[1]-1,+q[2],+(t[0]||0),+(t[1]||0));
   return isNaN(d.getTime())?Date.now():d.getTime();
 }
-const CATS=["Carburante","Pedaggi","Pasti","Parcheggio","Pernotto","Altro"];
+const CATS=["Pranzo","Cena","Pedaggi","Pernotto","Lavaggio","Altro"];
 
 /* ---------- posizione ---------- */
 function getPos(){
@@ -486,7 +487,34 @@ function setOdo(v){
 }
 
 /* ---------- helpers ---------- */
-const kmOfDay=d=>db.records.filter(r=>r.type==="km"&&r.date===d).reduce((a,r)=>a+(r.end-r.start),0);
+/* Due modi di registrare i km:
+   - "lettura": una sola lettura dell'odometro (il totale, numero in alto).
+     I km si ricavano incatenando le letture nel tempo.
+   - "viaggio": registrazione con km iniziali e finali (anche quelle salvate
+     con le versioni precedenti dell'app). */
+const isLettura=r=>r.type==="km"&&r.value!=null&&r.start==null;
+const isViaggio=r=>r.type==="km"&&r.start!=null&&r.end!=null;
+const kmOfTrip=r=>Math.max(0,r.end-r.start);
+const MAXSEG=2000; /* un salto più grande non è credibile: lettura sbagliata o contachilometri azzerato */
+const lettureAll=()=>db.records.filter(isLettura).sort((a,b)=>a.ts-b.ts);
+function prevReading(r){
+  const ls=lettureAll(); let best=null;
+  ls.forEach(x=>{ if(x.id!==r.id&&(x.ts<r.ts||(x.ts===r.ts&&x.date<r.date))) best=x; });
+  return best;
+}
+function segOf(r){
+  if(!isLettura(r)) return null;
+  const p=prevReading(r); if(!p) return null;
+  const d=r.value-p.value;
+  return (d>=0&&d<=MAXSEG)?d:null;
+}
+const lettureOfDay=d=>db.records.filter(r=>isLettura(r)&&r.date===d).sort((a,b)=>a.ts-b.ts);
+function kmOfDay(d){
+  let km=0;
+  db.records.forEach(r=>{ if(isViaggio(r)&&r.date===d) km+=kmOfTrip(r); });
+  lettureOfDay(d).forEach(r=>{ const s=segOf(r); if(s!=null) km+=s; });
+  return km;
+}
 const eurOfDay=d=>db.records.filter(r=>r.type==="spesa"&&r.date===d).reduce((a,r)=>a+r.amount,0);
 const daysOf=rs=>Array.from(new Set(rs.map(r=>r.date))).sort((a,b)=>a<b?1:-1);
 /* ---------- settimane (per il rimborso km) ---------- */
@@ -494,7 +522,10 @@ const parseIso=s=>{const p=String(s).split("-");return new Date(+p[0],+p[1]-1,+p
 function addDaysIso(s,n){ const d=parseIso(s); d.setDate(d.getDate()+n); return iso(d); }
 function weekStartIso(s){ const d=parseIso(s); const wd=(d.getDay()+6)%7; d.setDate(d.getDate()-wd); return iso(d); }
 const inRange=(d,a,b)=>d>=a&&d<=b;
-function kmInRange(a,b){ return db.records.filter(r=>r.type==="km"&&inRange(r.date,a,b)).reduce((s,r)=>s+(r.end-r.start),0); }
+function kmInRange(a,b){
+  const ds=Array.from(new Set(db.records.filter(r=>r.type==="km"&&inRange(r.date,a,b)).map(r=>r.date)));
+  return ds.reduce((s,d)=>s+kmOfDay(d),0);
+}
 function eurInRange(a,b){ return db.records.filter(r=>r.type==="spesa"&&inRange(r.date,a,b)).reduce((s,r)=>s+r.amount,0); }
 function shortDay(s){ return parseIso(s).toLocaleDateString("it-IT",{day:"numeric",month:"short"}); }
 function weekLabel(ws){
@@ -503,11 +534,19 @@ function weekLabel(ws){
   const sameMonth=a.getMonth()===b.getMonth()&&a.getFullYear()===b.getFullYear();
   return a.getDate()+(sameMonth?"":" "+m1)+" \u2013 "+b.getDate()+" "+m2;
 }
-function lastKmOf(d){ return db.records.filter(r=>r.type==="km"&&r.date===d).sort((a,b)=>b.ts-a.ts)[0]||null; }
-function tripLabel(r){
-  const same=db.records.filter(x=>x.type==="km"&&x.date===r.date).sort((a,b)=>a.ts-b.ts);
-  const i=same.findIndex(x=>x.id===r.id);
-  return (same.length>1&&i>=0)?("Viaggio "+(i+1)+" \u00b7 "):"";
+function lastKmOf(d){ const ls=lettureOfDay(d); return ls.length?ls[ls.length-1]:null; }
+function labelFor(r){
+  if(isViaggio(r)){
+    const same=db.records.filter(x=>isViaggio(x)&&x.date===r.date).sort((a,b)=>a.ts-b.ts);
+    const i=same.findIndex(x=>x.id===r.id);
+    return (same.length>1&&i>=0)?("Viaggio "+(i+1)+" \u00b7 "):"";
+  }
+  if(isLettura(r)){
+    const same=lettureOfDay(r.date); if(same.length<2) return "";
+    const i=same.findIndex(x=>x.id===r.id);
+    return i===0?"Inizio \u00b7 ":((i===same.length-1)?"Fine \u00b7 ":"Passaggio \u00b7 ");
+  }
+  return "";
 }
 function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("on"); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove("on"),2800); }
 function refreshAll(){ renderOggi(); renderStorico(); renderTabella(); }
@@ -522,7 +561,7 @@ function renderOggi(){
   $("#oggiCount").textContent=String(recs.length);
   const ul=$("#oggiLog"); ul.innerHTML="";
   if(!recs.length){
-    ul.innerHTML='<li class="empty"><b>Nessuna registrazione oggi</b>Fotografa l\u2019odometro all\u2019inizio e alla fine della giornata, oppure uno scontrino.</li>';
+    ul.innerHTML='<li class="empty"><b>Nessuna registrazione oggi</b>Fotografa l\u2019odometro quando parti e quando ti fermi, oppure uno scontrino. Basta anche una sola lettura.</li>';
     return;
   }
   recs.forEach(r=>ul.appendChild(rowEl(r)));
@@ -536,11 +575,15 @@ function rowEl(r,opt){
   else { const ph=document.createElement("span"); ph.className="thumb ph"; ph.textContent="no foto"; li.appendChild(ph); }
   const mid=document.createElement("div"); mid.className="mid";
   const t=document.createElement("div"); t.className="t";
-  t.textContent=(r.type==="km"?tripLabel(r):"")+(r.type==="km"?(r.end-r.start)+" km":r.cat);
+  const seg=segOf(r);
+  t.textContent = r.type==="spesa" ? r.cat
+    : (labelFor(r)+(isLettura(r)?r.value+" km":kmOfTrip(r)+" km"));
   const s=document.createElement("div"); s.className="s";
   const parts=[];
   if(opt&&opt.date) parts.push(dmy(r.date));
-  parts.push(r.type==="km"?(r.start+" \u2192 "+r.end):"scontrino");
+  if(r.type==="spesa") parts.push("scontrino");
+  else if(isLettura(r)) parts.push("odometro"+(seg!=null?" \u00b7 +"+seg+" km":" \u00b7 km da calcolare"));
+  else parts.push(r.start+" \u2192 "+r.end);
   if(r.note) parts.push(r.note);
   parts.push(hhmm(r.ts));
   s.textContent=parts.join(" \u00b7 ");
@@ -641,7 +684,7 @@ function openMonthPicker(){
     const d=new Date(now.getFullYear(),now.getMonth()-i,1);
     const k=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
     const rs=db.records.filter(r=>r.date.slice(0,7)===k);
-    let km=0,eu=0; rs.forEach(r=>{ if(r.type==="km") km+=r.end-r.start; else eu+=r.amount; });
+    let km=0,eu=0; Array.from(new Set(rs.map(r=>r.date))).forEach(d=>{ km+=kmOfDay(d); }); rs.forEach(r=>{ if(r.type==="spesa") eu+=r.amount; });
     const li=document.createElement("li");
     const b=document.createElement("button"); b.type="button"; if(k===cur) b.setAttribute("aria-current","true");
     b.innerHTML=d.toLocaleDateString("it-IT",{month:"long",year:"numeric"})+
@@ -697,7 +740,7 @@ function renderTabella(){
 
   const wrap=$("#tblWrap");
   if(!recs.length){
-    const msg = tblType==="km" ? "Registra i km con le foto dell\u2019odometro."
+    const msg = tblType==="km" ? "Fotografa l\u2019odometro: basta una lettura, i km si calcolano confrontando le letture successive."
       : (tblCat!=="all" ? "Nessuna spesa in questa categoria per il periodo scelto." : "Registra una spesa con la foto dello scontrino.");
     wrap.innerHTML='<div class="empty" style="border:0"><b>Nessun dato</b>'+msg+'</div>';
     $("#tblTot").innerHTML="";
@@ -707,10 +750,10 @@ function renderTabella(){
   const tbl=document.createElement("table"); tbl.className="tbl";
   const thead=document.createElement("thead");
   const hr=document.createElement("tr");
-  const cols = tblType==="km" ? ["Data","Iniziali","Finali","Km","Nota",""] : ["Data","Categoria","Importo","Nota",""];
+  const cols = tblType==="km" ? ["Data","Ora","Valore","Km","Nota",""] : ["Data","Categoria","Importo","Nota",""];
   cols.forEach(c=>{ const th=document.createElement("th"); th.textContent=c;
-    if(c==="Iniziali"||c==="Finali"||c==="Importo") th.style.textAlign="right";
-    if(c==="Km") th.style.textAlign="right";
+    if(c==="Valore"||c==="Importo") th.style.textAlign="right";
+    if(c==="Km"||c==="Ora") th.style.textAlign="right";
     hr.appendChild(th); });
   thead.appendChild(hr); tbl.appendChild(thead);
 
@@ -719,9 +762,14 @@ function renderTabella(){
     const tr=document.createElement("tr");
     const tdDate=document.createElement("td"); tdDate.className="dt"; tdDate.textContent=dmy(r.date); tr.appendChild(tdDate);
     if(tblType==="km"){
-      const a=document.createElement("td"); a.className="num"; a.textContent=r.start; tr.appendChild(a);
-      const b=document.createElement("td"); b.className="num"; b.textContent=r.end; tr.appendChild(b);
-      const k=document.createElement("td"); k.className="kcol"; k.textContent=(r.end-r.start); tr.appendChild(k);
+      const o=document.createElement("td"); o.className="num"; o.textContent=hhmm(r.ts); tr.appendChild(o);
+      const v=document.createElement("td"); v.className="num";
+      v.textContent = isLettura(r) ? r.value : (r.start+" \u2192 "+r.end); tr.appendChild(v);
+      const k=document.createElement("td"); k.className="kcol";
+      const sg=segOf(r);
+      k.textContent = isLettura(r) ? (sg==null?"—":sg) : kmOfTrip(r);
+      if(isLettura(r)&&sg==null) k.style.opacity=".5";
+      tr.appendChild(k);
     } else {
       const c=document.createElement("td"); c.className="cat"; c.textContent=r.cat; tr.appendChild(c);
       const e=document.createElement("td"); e.className="ecol"; e.textContent="€ "+eur(r.amount); tr.appendChild(e);
@@ -739,24 +787,50 @@ function renderTabella(){
   wrap.innerHTML=""; wrap.appendChild(tbl);
 
   let km=0,eu=0;
-  recs.forEach(r=>{ if(r.type==="km") km+=r.end-r.start; else eu+=r.amount; });
+  if(tblType==="km"){
+    Array.from(new Set(recs.map(r=>r.date))).forEach(d=>{ km+=kmOfDay(d); });
+  } else recs.forEach(r=>{ eu+=r.amount; });
+  const byType=t=>recs.filter(r=>t(r)).length;
+  const nLet=byType(isLettura), nVia=byType(isViaggio);
+  const orfane=recs.filter(r=>isLettura(r)&&segOf(r)==null&&!prevReading(r)).length;
+  const storte=recs.filter(r=>isLettura(r)&&segOf(r)==null&&prevReading(r)).length;
   const tot=$("#tblTot");
   tot.innerHTML = tblType==="km"
     ? '<div class="tb"><span class="k">Km totali</span><span class="v kmv">'+km+'</span></div>'+
       '<div class="tb"><span class="k">Giorni</span><span class="v">'+Array.from(new Set(recs.map(r=>r.date))).length+'</span></div>'+
-      '<div class="tb"><span class="k">Registrazioni</span><span class="v">'+recs.length+'</span></div>'
+      '<div class="tb"><span class="k">Letture · viaggi</span><span class="v">'+nLet+' · '+nVia+'</span></div>'+
+      (orfane?'<div class="status warn" style="grid-column:1/-1">'+orfane+(orfane===1?' lettura senza lettura precedente':' letture senza lettura precedente')+': i km si calcolano dalla seconda lettura in poi.</div>':'')+
+      (storte?'<div class="status warn" style="grid-column:1/-1">'+storte+(storte===1?' lettura con km da controllare':' letture con km da controllare')+': valore pi\u00f9 basso o salto troppo grande. Apri la riga e correggi valore, data o ora.</div>':'')
     : '<div class="tb"><span class="k">Totale spese</span><span class="v moneyv">€ '+eur(eu)+'</span></div>'+
       '<div class="tb"><span class="k">Media</span><span class="v">€ '+eur(eu/recs.length)+'</span></div>'+
       '<div class="tb"><span class="k">Registrazioni</span><span class="v">'+recs.length+'</span></div>';
 }
 
+/* ---------- ricalcolo km ---------- */
+/* I km non sono salvati: si ricavano dalle letture. Il pulsante li ricalcola
+   tutti e segnala le letture che non tornano (valore più basso, salto enorme). */
+function recalcKm(){
+  const ls=lettureAll();
+  let senza=0, strane=0, segs=0, sum=0;
+  ls.forEach(r=>{
+    const sg=segOf(r);
+    r.kmSeg=(sg==null?null:sg);
+    if(sg==null){ if(prevReading(r)) strane++; else senza++; }
+    else { segs++; sum+=sg; }
+  });
+  db.records.filter(r=>isViaggio(r)).forEach(r=>{ r.kmSeg=kmOfTrip(r); });
+  persist(); refreshAll();
+  toast("Km ricalcolati: "+sum+" km in "+segs+" letture"+(senza?" \u00b7 "+senza+" senza lettura precedente":"")+(strane?" \u00b7 "+strane+" da controllare":""));
+}
+
 /* ---------- edit ---------- */
 function openEdit(r){
-  openSheet(r.type==="km"?"Correggi km":"Correggi spesa",
-    r.type==="km"?dmy(r.date)+" \u00b7 "+hhmm(r.ts):r.cat+" \u00b7 "+dmy(r.date));
+  const kind = r.type==="km" ? (isLettura(r)?"lettura":"viaggio") : "spesa";
+  openSheet(kind==="spesa"?"Correggi spesa":(kind==="lettura"?"Correggi lettura":"Correggi viaggio"),
+    kind==="spesa" ? r.cat+" \u00b7 "+dmy(r.date) : dmy(r.date)+" \u00b7 "+hhmm(r.ts));
   const st={
     type:r.type, photo:r.photo||null, date:r.date, time:hhmm(r.ts),
-    note:r.note||"", start:r.start, end:r.end, amount:r.amount, cat:r.cat, geo:r.geo||null
+    note:r.note||"", value:r.value, start:r.start, end:r.end, amount:r.amount, cat:r.cat, geo:r.geo||null
   };
   const body=$("#pBody");
   function draw(){
@@ -770,12 +844,15 @@ function openEdit(r){
        '<div class="status" id="eStat"></div></div>';
 
     h+='<div class="block"><div class="bh"><span class="n">2</span><span class="lbl">Dati</span></div>';
-    if(r.type==="km"){
+    if(kind==="lettura"){
+      h+='<div class="field"><label>Valore letto (km)</label><input type="number" inputmode="numeric" id="eVal" value="'+(st.value==null?"":st.value)+'" placeholder="es. 157661"></div>';
+    } else if(kind==="viaggio"){
       h+='<div class="field"><label>Km iniziali</label><input type="number" inputmode="numeric" id="eStart" value="'+(st.start==null?"":st.start)+'" placeholder="es. 145320"></div>'+
          '<div class="field"><label>Km finali</label><input type="number" inputmode="numeric" id="eEnd" value="'+(st.end==null?"":st.end)+'" placeholder="es. 145507"></div>';
     } else {
+      const opts=CATS.slice(); if(st.cat&&opts.indexOf(st.cat)===-1) opts.unshift(st.cat);
       h+='<div class="field"><label>Importo (\u20ac)</label><input type="number" step="0.01" inputmode="decimal" id="eAmt" value="'+(st.amount==null?"":st.amount)+'"></div>'+
-         '<div class="field"><label>Categoria</label><select id="eCat">'+CATS.map(c=>'<option'+(c===st.cat?" selected":"")+'>'+c+'</option>').join("")+'</select></div>';
+         '<div class="field"><label>Categoria</label><select id="eCat">'+opts.map(c=>'<option'+(c===st.cat?" selected":"")+'>'+c+'</option>').join("")+'</select></div>';
     }
     h+='<div class="field"><label>Data</label><input type="date" id="eDate" value="'+st.date+'"></div>'+
        '<div class="field"><label>Ora</label><input type="time" id="eTime" value="'+st.time+'"></div>'+
@@ -785,7 +862,10 @@ function openEdit(r){
     h+='<div class="block" id="geoBlk"><div class="bh"><span class="n">3</span><span class="lbl">Posizione</span></div>'+geoHtml(st.geo)+'</div>';
     body.innerHTML=h;
 
-    if(r.type==="km"){
+    if(kind==="lettura"){
+      const vi=$("#eVal");
+      vi.addEventListener("input",()=>{ st.value=vi.value===""?null:Number(vi.value); hint(); });
+    } else if(kind==="viaggio"){
       const si=$("#eStart"), ei=$("#eEnd");
       si.addEventListener("input",()=>{ st.start=si.value===""?null:Number(si.value); hint(); });
       ei.addEventListener("input",()=>{ st.end=ei.value===""?null:Number(ei.value); hint(); });
@@ -793,8 +873,8 @@ function openEdit(r){
       $("#eAmt").addEventListener("input",e=>{ st.amount=e.target.value===""?null:parseFloat(e.target.value); });
       $("#eCat").addEventListener("change",e=>{ st.cat=e.target.value; });
     }
-    $("#eDate").addEventListener("change",e=>{ st.date=e.target.value||r.date; });
-    $("#eTime").addEventListener("change",e=>{ st.time=e.target.value||st.time; });
+    $("#eDate").addEventListener("change",e=>{ st.date=e.target.value||r.date; hint(); });
+    $("#eTime").addEventListener("change",e=>{ st.time=e.target.value||st.time; hint(); });
     $("#eNote").addEventListener("input",e=>{ st.note=e.target.value; });
 
     $$("[data-ep]",body).forEach(btn=>btn.addEventListener("click",async()=>{
@@ -817,12 +897,22 @@ function openEdit(r){
     hint();
     function hint(){
       const el=$("#eHint"); if(!el) return;
-      if(r.type==="km"){
+      if(kind==="lettura"){
+        if(st.value==null){ el.textContent="Inserisci il valore letto sull\u2019odometro."; return; }
+        const ts=tsFor(st.date,st.time||hhmm(r.ts));
+        const before=db.records.filter(x=>isLettura(x)&&x.id!==r.id&&x.ts<ts).sort((a,b)=>a.ts-b.ts);
+        const p=before.length?before[before.length-1]:null;
+        if(!p){ el.textContent="Prima lettura in assoluto: i km si calcolano dalla lettura successiva."; return; }
+        const d=st.value-p.value;
+        if(d<0){ el.textContent="Valore più basso della lettura precedente ("+p.value+" km, "+dmy(p.date)+" "+hhmm(p.ts)+"): controlla di non aver letto il parziale."; return; }
+        if(d>MAXSEG){ el.textContent="Salto di "+d+" km dalla lettura precedente ("+p.value+" km): controlla il valore."; return; }
+        el.textContent="Distanza dalla lettura precedente ("+p.value+" km, "+dmy(p.date)+" "+hhmm(p.ts)+"): "+d+" km.";
+      } else if(kind==="viaggio"){
         const miss = st.start==null||st.end==null;
         el.textContent = miss ? "Servono entrambi i valori: le foto non sono obbligatorie."
           : (st.end<st.start ? "I km finali devono essere maggiori o uguali agli iniziali." : "Modificabile in qualsiasi momento.");
       } else {
-        el.textContent = st.amount>0 ? "Modificabile in qualsiasi momento." : "Inserisci un importo valido.";
+        el.textContent = st.amount>0 ? "Importo e data sono modificabili in qualsiasi momento." : "Inserisci un importo valido.";
       }
     }
   }
@@ -831,7 +921,10 @@ function openEdit(r){
   const foot=$("#pFoot"); foot.innerHTML="";
   const save=document.createElement("button"); save.className="btn primary"; save.type="button"; save.textContent="Salva correzione";
   save.addEventListener("click",()=>{
-    if(r.type==="km"){
+    if(kind==="lettura"){
+      if(!(st.value>=0)){ toast("Inserisci il valore letto sull\u2019odometro"); return; }
+      r.value=Number(st.value); r.start=null; r.end=null;
+    } else if(kind==="viaggio"){
       if(!(st.start>=0)||!(st.end>=st.start)){ toast("Controlla i valori: i km finali devono superare gli iniziali"); return; }
       r.start=Number(st.start); r.end=Number(st.end);
     } else {
@@ -855,9 +948,13 @@ function openEdit(r){
 
 /* ---------- export ---------- */
 function toRow(r){
+  const tipo = r.type==="spesa" ? "spesa" : (isLettura(r)?"lettura":"viaggio");
+  const seg = isLettura(r) ? segOf(r) : null;
   return [
-    r.id, r.type, r.date, weekStartIso(r.date), hhmm(r.ts),
-    r.type==="km"?r.start:"", r.type==="km"?r.end:"", r.type==="km"?(r.end-r.start):"",
+    r.id, tipo, r.date, weekStartIso(r.date), hhmm(r.ts),
+    isViaggio(r)?r.start:"", isViaggio(r)?r.end:"",
+    isLettura(r)?(seg==null?"":seg):(isViaggio(r)?kmOfTrip(r):""),
+    isLettura(r)?r.value:"",
     r.type==="spesa"?Number(r.amount).toFixed(2):"", r.type==="spesa"?r.cat:"",
     r.note||"",
     r.geo&&r.geo.lat!=null?Number(r.geo.lat).toFixed(6):"",
@@ -868,7 +965,7 @@ function toRow(r){
 }
 function csvEscape(c){ c=String(c==null?"":c); return /[",;\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c }
 function exportCsv(){
-  const HEAD=["id","tipo","data","settimana","ora","km_iniziali","km_finali","km_totali","importo","categoria","note","lat","lon","luogo","foto"];
+  const HEAD=["id","tipo","data","settimana","ora","km_iniziali","km_finali","km_totali","lettura_km","importo","categoria","note","lat","lon","luogo","foto"];
   const rows=[HEAD].concat(db.records.slice().sort((a,b)=>a.ts-b.ts).map(toRow));
   const csv=rows.map(r=>r.map(csvEscape).join(";")).join("\n");
   const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"});
@@ -953,11 +1050,19 @@ function receiptParse(text){
   if(dm){ const y=dm[3].length===2?"20"+dm[3]:dm[3]; const d=new Date(+y,+dm[2]-1,+dm[1]); if(!isNaN(d)&&d.getFullYear()>2000) date=iso(d); }
   const low=text.toLowerCase();
   let cat="Altro";
-  if(/(benz|gasol|diesel|carburant|eni|q8|tamoil|esso|ip\b|api\b|fuel)/.test(low)) cat="Carburante";
+  if(/(lavagg|autolavagg|car ?wash|tunnel wash|self wash)/.test(low)) cat="Lavaggio";
   else if(/(pedagg|autostrad|telepass|casello)/.test(low)) cat="Pedaggi";
-  else if(/(ristorant|trattoria|bar\b|caff|pizzeria|pranzo|panin|mensa)/.test(low)) cat="Pasti";
-  else if(/(parcheggi|sosta|parking|autorimessa)/.test(low)) cat="Parcheggio";
-  else if(/(hotel|albergo|b&b|pernott)/.test(low)) cat="Pernotto";
+  else if(/(hotel|albergo|b&b|pernott|motel|ostello|agritur)/.test(low)) cat="Pernotto";
+  else if(/(ristorant|trattoria|osteria|pizzeria|panin|caffetteria|mensa|tavola calda|colazione)/.test(low)) cat="Pranzo";
+  else {
+    /* niente parole chiave: l'ora dello scontrino suggerisce pranzo o cena */
+    const tm=text.match(/\b(\d{1,2})[:.](\d{2})\b/);
+    const hh=tm?Number(tm[1]):null;
+    if(/cena/.test(low)) cat="Cena";
+    else if(/pranzo|men[u\u00f9]/.test(low)) cat="Pranzo";
+    else if(hh!=null&&hh>=11&&hh<=15) cat="Pranzo";
+    else if(hh!=null&&(hh>=18||hh<=1)) cat="Cena";
+  }
   return {amount:amount,date:date,cat:cat};
 }
 
@@ -1174,12 +1279,12 @@ function closeSheet(){ $("#sheet").hidden=true; $("#panel").classList.remove("in
 $$("[data-close]",$("#sheet")).forEach(b=>b.addEventListener("click",closeSheet));
 
 /* --- KM --- */
+/* Una lettura alla volta: nessun bisogno di avere inizio e fine insieme.
+   I km si calcolano incatenando le letture. */
 function openKm(){
   const today=iso(new Date());
-  const prev=lastKmOf(today);
-  const st={start:{v:prev?prev.end:null,photo:null,cands:[],auto:prev?prev.end:null},end:{v:null,photo:null,cands:[]},
-    date:today,dateSrc:"none",time:null,geo:null,hint:""};
-  openSheet("Registrazione km",prev?"Nuovo viaggio":"Odometro");
+  const st={value:null,photo:null,thumb:null,cands:[],meta:null,date:today,dateSrc:"none",time:hhmm(Date.now()),geo:null};
+  openSheet("Lettura odometro","Nuova lettura");
   renderKm(st);
   autoGeo(st,()=>renderKm(st));
 }
@@ -1202,8 +1307,9 @@ function renderKm(st){
   /* la data viene per prima: con le foto dalla galleria manca spesso e va inserita a mano */
   const need=st.dateSrc==="none"||st.dateSrc==="file";
   const dblk=document.createElement("div"); dblk.className="block"+(need?" needs":"");
-  dblk.innerHTML='<div class="bh"><span class="n">1</span><span class="lbl">Data della registrazione</span></div>'+
+  dblk.innerHTML='<div class="bh"><span class="n">1</span><span class="lbl">Data della lettura</span></div>'+
     '<div class="field'+(need?" needs":"")+'"><label>Data</label><input type="date" id="kmDate" value="'+st.date+'"></div>'+
+    '<div class="field"><label>Ora</label><input type="time" id="kmTime" value="'+(st.time||"")+'"></div>'+
     '<div class="quickrow"><button type="button" class="chip q" data-q="oggi">Oggi</button>'+
       '<button type="button" class="chip q" data-q="ieri">Ieri</button></div>'+
     '<div class="status'+(need?" warn":"")+'" id="kmDateInfo">'+kmDateMsg(st)+'</div>'+
@@ -1214,11 +1320,6 @@ function renderKm(st){
     const fd=$("#kmDate")?$("#kmDate").closest(".field"):null; if(fd) fd.className="field";
     const inf=$("#kmDateInfo"); if(inf){ inf.className="status"; inf.textContent=kmDateMsg(st); }
     const pv=$("#kmPrev"); if(pv) pv.textContent=kmPrevMsg(st);
-    /* primo viaggio di una giornata già registrata: parte dagli ultimi km finali */
-    const last=lastKmOf(st.date);
-    const si=$('[data-i="start"]',$("#pBody"));
-    if(last&&(st.start.v==null||st.start.v===st.start.auto)){ st.start.v=last.end; st.start.auto=last.end; if(si) si.value=last.end; }
-    else if(!last&&st.start.v===st.start.auto&&st.start.auto!=null){ st.start.v=null; st.start.auto=null; if(si) si.value=""; }
     syncFoot(st);
     const h=$("#kmHint"); if(h) h.textContent=kmMissingMsg(st);
   };
@@ -1227,6 +1328,8 @@ function renderKm(st){
     st.dateSrc="manual";
     refreshDate();
   });
+  const tim=$("#kmTime");
+  if(tim) tim.addEventListener("change",e=>{ st.time=e.target.value||hhmm(Date.now()); refreshDate(); });
   $$("[data-q]",dblk).forEach(btn=>btn.addEventListener("click",()=>{
     const d=new Date();
     if(btn.dataset.q==="ieri") d.setDate(d.getDate()-1);
@@ -1234,111 +1337,114 @@ function renderKm(st){
     const inp=$("#kmDate"); if(inp) inp.value=st.date;
     refreshDate();
   }));
-  ["start","end"].forEach((k,i)=>{
-    const b=document.createElement("div"); b.className="block";
-    b.innerHTML='<div class="bh"><span class="n">'+(i+2)+'</span><span class="lbl">'+(k==="start"?"Km iniziali":"Km finali")+'</span>'+(st[k].meta&&st[k].meta.time?'<span class="tm">ore '+st[k].meta.time+'</span>':'')+'<span class="opt">foto facoltativa</span></div>'+
-      '<div class="shot" data-k="'+k+'">'+
-        (st[k].photo?'<img class="preview" src="'+st[k].photo+'" alt="">':'<div class="cam">'+(k==="start"?"Odometro a inizio giornata":"Odometro a fine giornata")+'</div><div class="hint">Inquadra il contachilometri: serve il numero in alto (totale), non quello con i decimali</div><div class="hint">Puoi anche non usare la foto: scrivi il valore a mano</div>')+
-      '</div>'+
-      '<div class="pickrow"><button type="button" class="pick" data-pick="camera">'+ICO_CAM+'Scatta foto</button>'+
-      '<button type="button" class="pick gal" data-pick="gallery">'+ICO_GAL+(st[k].photo?"Cambia foto":"Dalla galleria")+'</button></div>'+
-      '<div class="cands" data-c="'+k+'"></div>'+
-      '<div class="field"><label>Valore letto (km)</label><input type="number" inputmode="numeric" pattern="[0-9]*" data-i="'+k+'" value="'+(st[k].v==null?"":st[k].v)+'" placeholder="es. 145320"></div>'+
-      '<div class="prog" data-p="'+k+'" style="display:none"><i></i></div>'+
-      '<div class="status" data-s="'+k+'"></div>';
-    body.appendChild(b);
-    $(".shot",b).addEventListener("click",()=>shoot(k,st,"camera"));
-    $$(".pick",b).forEach(btn=>btn.addEventListener("click",e=>{ e.stopPropagation(); shoot(k,st,btn.dataset.pick); }));
-    const cands=$(".cands",b);
-    st[k].cands.forEach((v,i)=>{
-      const chip=document.createElement("button"); chip.type="button"; chip.dataset.v=v; chip.className="chip"+(st[k].v===v?" sel":"");
-      chip.innerHTML=v+(i===0?'<small>totale</small>':'');
-      chip.addEventListener("click",()=>{
-        st[k].v=v; st[k].auto=null;
-        const inp=$('[data-i="'+k+'"]',$("#pBody")); if(inp) inp.value=v;
-        $$(".chip",cands).forEach(c=>c.classList.toggle("sel",c.dataset.v===String(v)));
-        syncFoot(st);
-        const h=$("#kmHint"); if(h) h.textContent=kmMissingMsg(st);
-      });
-      cands.appendChild(chip);
-    });
-    const inp=$("input",b);
-    inp.addEventListener("input",()=>{
-      st[k].v=inp.value===""?null:Number(inp.value); st[k].auto=null;
+
+  const b=document.createElement("div"); b.className="block";
+  b.innerHTML='<div class="bh"><span class="n">2</span><span class="lbl">Lettura dell\u2019odometro</span>'+(st.meta&&st.meta.time?'<span class="tm">ore '+st.meta.time+'</span>':'')+'<span class="opt">foto facoltativa</span></div>'+
+    '<div class="shot" id="kmShot">'+
+      (st.photo?'<img class="preview" src="'+st.photo+'" alt="">':'<div class="cam">Inquadra il contachilometri</div><div class="hint">Serve il numero in alto (il totale, 5-6 cifre), non quello con i decimali</div><div class="hint">Puoi anche non usare la foto: scrivi il valore a mano</div>')+
+    '</div>'+
+    '<div class="pickrow"><button type="button" class="pick" data-pick="camera">'+ICO_CAM+'Scatta foto</button>'+
+    '<button type="button" class="pick gal" data-pick="gallery">'+ICO_GAL+(st.photo?"Cambia foto":"Dalla galleria")+'</button></div>'+
+    '<div class="cands" id="kmCands"></div>'+
+    '<div class="field"><label>Valore letto (km)</label><input type="number" inputmode="numeric" pattern="[0-9]*" id="kmVal" value="'+(st.value==null?"":st.value)+'" placeholder="es. 157661"></div>'+
+    '<div class="prog" id="kmProg" style="display:none"><i></i></div>'+
+    '<div class="status" id="kmStat"></div>';
+  body.appendChild(b);
+  $("#kmShot").addEventListener("click",()=>shootKm(st,"camera"));
+  $$(".pick",b).forEach(btn=>btn.addEventListener("click",e=>{ e.stopPropagation(); shootKm(st,btn.dataset.pick); }));
+  const cands=$("#kmCands");
+  st.cands.forEach((v,i)=>{
+    const chip=document.createElement("button"); chip.type="button"; chip.dataset.v=v; chip.className="chip"+(st.value===v?" sel":"");
+    chip.innerHTML=v+(i===0?'<small>totale</small>':'');
+    chip.addEventListener("click",()=>{
+      st.value=v;
+      const inp=$("#kmVal"); if(inp) inp.value=v;
+      $$(".chip",cands).forEach(c=>c.classList.toggle("sel",c.dataset.v===String(v)));
       syncFoot(st);
+      const pv=$("#kmPrev"); if(pv) pv.textContent=kmPrevMsg(st);
       const h=$("#kmHint"); if(h) h.textContent=kmMissingMsg(st);
     });
+    cands.appendChild(chip);
   });
+  $("#kmVal").addEventListener("input",e=>{
+    st.value=e.target.value===""?null:Number(e.target.value);
+    syncFoot(st);
+    const pv=$("#kmPrev"); if(pv) pv.textContent=kmPrevMsg(st);
+    const h=$("#kmHint"); if(h) h.textContent=kmMissingMsg(st);
+  });
+
   const gblk=document.createElement("div"); gblk.className="block"; gblk.id="geoBlk";
-  gblk.innerHTML='<div class="bh"><span class="n">4</span><span class="lbl">Posizione</span></div>'+geoHtml(st.geo);
+  gblk.innerHTML='<div class="bh"><span class="n">3</span><span class="lbl">Posizione</span></div>'+geoHtml(st.geo);
   body.appendChild(gblk);
   wireGeo(gblk,st,()=>renderKm(st));
   const hint=document.createElement("div"); hint.className="status"; hint.id="kmHint";
   hint.textContent=kmMissingMsg(st);
   body.appendChild(hint);
   const mnote=document.createElement("p"); mnote.className="note";
-  mnote.textContent="Più viaggi nello stesso giorno: ogni viaggio è una registrazione a sé e i km si sommano.";
+  mnote.textContent="Basta una lettura: i km si calcolano dal confronto con la lettura precedente, anche di un altro giorno. Puoi salvare quante letture vuoi.";
   body.appendChild(mnote);
 
   foot.innerHTML="";
-  const ok=st.start.v!=null&&st.end.v!=null&&st.end.v>=st.start.v;
-  const b1=document.createElement("button"); b1.className="btn primary"; b1.type="button"; b1.textContent="Salva viaggio"; b1.disabled=!ok;
+  const b1=document.createElement("button"); b1.className="btn primary"; b1.type="button"; b1.textContent="Salva lettura"; b1.disabled=st.value==null;
   b1.addEventListener("click",()=>{
-    const rec={id:uid(),type:"km",date:st.date,ts:tsFor(st.date,st.time),start:st.start.v,end:st.end.v,
-      photo:st.start.thumb||st.end.thumb||null,
-      note:(st.start.meta&&st.start.meta.time?"inizio "+st.start.meta.time:"")+(st.end.meta&&st.end.meta.time?(st.start.meta&&st.start.meta.time?" · ":"")+"fine "+st.end.meta.time:""),
-      geo:st.geo||null};
+    const rec={id:uid(),type:"km",value:Number(st.value),date:st.date,ts:tsFor(st.date,st.time),
+      photo:st.thumb||null,note:"",geo:st.geo||null};
+    const seg=segOf(rec);
     db.records.push(rec); persist(); closeSheet();
     refreshAll(); setOdo(kmOfDay(iso(new Date())));
-    const run=Math.round(st.end.v-st.start.v);
-    toast("Viaggio salvato: "+run+" km"+(st.date!==iso(new Date())?" · "+dmy(st.date):"")+" · totale del giorno "+kmOfDay(st.date)+" km");
+    toast("Lettura salvata: "+rec.value+" km"+(seg!=null?" \u00b7 +"+seg+" km":"")+" \u00b7 totale del giorno "+kmOfDay(rec.date)+" km");
   });
   foot.appendChild(b1);
   const b2=document.createElement("button"); b2.className="btn ghost"; b2.type="button"; b2.textContent="Annulla";
   b2.addEventListener("click",closeSheet); foot.appendChild(b2);
 }
+function kmPrevFor(st){
+  const ts=tsFor(st.date,st.time||hhmm(Date.now()));
+  const before=lettureAll().filter(x=>x.ts<ts);
+  return before.length?before[before.length-1]:null;
+}
 function kmMissingMsg(st){
-  const a=st.start.v==null, b=st.end.v==null;
-  if(a&&b) return "Servono solo i due valori: le foto non sono obbligatorie.";
-  if(a) return "Manca il valore dei km iniziali \u2014 puoi anche non avere la foto.";
-  if(b) return "Manca il valore dei km finali \u2014 puoi anche non avere la foto.";
-  if(st.end.v<st.start.v) return "I km finali devono essere maggiori o uguali agli iniziali.";
-  return "Pronto: puoi salvare anche senza foto.";
+  if(st.value==null) return "Inserisci il valore letto: le foto non sono obbligatorie.";
+  const p=kmPrevFor(st);
+  if(!p) return "Prima lettura salvata: i km partiranno dalla prossima.";
+  const d=st.value-p.value;
+  if(d<0) return "Il valore \u00e8 pi\u00f9 basso della lettura precedente ("+p.value+" km): hai letto il parziale?";
+  if(d>MAXSEG) return "Salto di "+d+" km: controlla data, ora e valore.";
+  return "Pronto: +"+d+" km dall\u2019ultima lettura.";
 }
 function syncFoot(st){
   const b=$(".btn.primary",$("#pFoot"));
-  if(b) b.disabled=!(st.start.v!=null&&st.end.v!=null&&st.end.v>=st.start.v);
+  if(b) b.disabled=st.value==null;
 }
 function kmDateMsg(st){
-  const a=st.start.meta, b=st.end.meta;
-  const ora=m=>m&&m.time?" (ore "+m.time+")":"";
-  if(!a&&!b&&st.dateSrc==="none") return "Data da confermare: se la foto contiene i metadati viene letta da sola, altrimenti scegli Oggi/Ieri o inseriscila a mano.";
-  if(a&&b&&a.date&&b.date&&a.date!==b.date){
-    return "Attenzione: la foto iniziale è del "+dmy(a.date)+ora(a)+" e quella finale del "+dmy(b.date)+ora(b)+". Data registrata: "+dmy(st.date)+".";
-  }
-  if(a&&b&&a.date&&b.date&&a.date===b.date&&a.time&&b.time&&b.time<a.time){
-    return "Attenzione: la foto finale risulta scattata alle "+b.time+", prima di quella iniziale ("+a.time+"). Controlla di non averle invertite.";
-  }
+  const m=st.meta;
   if(st.dateSrc==="manual") return "Data inserita a mano: "+dmy(st.date)+".";
-  if(st.dateSrc==="exif"){ const m=b||a; return "Data"+(m&&m.time?" e ora":"")+" letta dalla foto: "+dmy(st.date)+(m&&m.time?", ore "+m.time:"")+" — controlla che sia corretta."; }
-  if(st.dateSrc==="file") return "La foto non contiene la data: ho preso quella del file ("+dmy(st.date)+"), che spesso non è il giorno dello scatto. Correggila qui sopra.";
-  return "La foto non contiene la data, come spesso accade con le immagini dalla galleria. Inserisci la data corretta qui sopra.";
+  if(st.dateSrc==="exif") return "Data"+(m&&m.time?" e ora":"")+" letta dalla foto: "+dmy(st.date)+(m&&m.time?", ore "+m.time:"")+" \u2014 controlla che sia corretta.";
+  if(st.dateSrc==="file") return "La foto non contiene la data: ho preso quella del file ("+dmy(st.date)+"), che spesso non \u00e8 il giorno dello scatto. Correggila qui sopra.";
+  return "Data da confermare: se la foto contiene i metadati viene letta da sola, altrimenti scegli Oggi/Ieri o inseriscila a mano.";
 }
 function kmPrevMsg(st){
-  const rs=db.records.filter(r=>r.type==="km"&&r.date===st.date);
-  if(!rs.length) return "";
-  const km=rs.reduce((s,r)=>s+(r.end-r.start),0);
-  const last=rs.slice().sort((a,b)=>b.ts-a.ts)[0];
-  return (rs.length===1?"C\u2019è già un viaggio":"Ci sono già "+rs.length+" viaggi")+" in questa data ("+km+" km in totale). Questo sarà il viaggio n. "+(rs.length+1)+": parte da "+last.end+" km.";
+  const p=kmPrevFor(st);
+  if(!p) return "Non ci sono letture precedenti: questa sar\u00e0 la prima.";
+  const today=iso(new Date());
+  const d=(p.date===today)?"oggi":dmy(p.date);
+  let s="Ultima lettura: "+p.value+" km ("+d+" alle "+hhmm(p.ts)+").";
+  if(st.value!=null){
+    const seg=st.value-p.value;
+    if(seg>=0&&seg<=MAXSEG) s+=" Da questa lettura: +"+seg+" km.";
+  }
+  const after=lettureAll().filter(x=>x.ts>tsFor(st.date,st.time||hhmm(Date.now()))).length;
+  if(after) s+=" "+(after===1?"C\u2019\u00e8 gi\u00e0 una lettura pi\u00f9 recente":"Ci sono gi\u00e0 "+after+" letture pi\u00f9 recenti")+": l\u2019ordine dipende dall\u2019ora.";
+  return s;
 }
-async function shoot(k,st,mode){
+async function shootKm(st,mode){
   const f=await pickPhoto(mode||"camera"); if(!f) return;
   const meta=await exifOfFile(f);
   const raw=await readFile(f);
-  const big=await shrink(raw,1400,0.85); st[k].photo=big;
-  st[k].thumb=await shrink(raw,420,0.55);
+  const big=await shrink(raw,1400,0.85); st.photo=big;
+  st.thumb=await shrink(raw,420,0.55);
   if(meta){
-    st[k].meta=meta;
+    st.meta=meta;
     if(meta.date && st.dateSrc!=="manual"){
       st.date=meta.date;
       st.dateSrc=(meta.source==="data del file")?"file":"exif";
@@ -1348,7 +1454,7 @@ async function shoot(k,st,mode){
   }
   if(meta&&meta.lat!=null) reverseGeo(st.geo).then(nm=>{ if(nm&&st.geo&&st.geo.src==="foto") st.geo.name=nm; });
   renderKm(st);
-  const prog=$('[data-p="'+k+'"]',$("#pBody")), bar=prog.querySelector("i"), stat=$('[data-s="'+k+'"]',$("#pBody"));
+  const prog=$("#kmProg"), bar=$("#kmProg i"), stat=$("#kmStat");
   prog.style.display="block"; stat.textContent="";
   const onP=p=>{ bar.style.width=Math.round(p*100)+"%"; };
   const onS=s=>{ stat.textContent=s; };
@@ -1361,19 +1467,19 @@ async function shoot(k,st,mode){
       text=await runOcr(big,"eng",onP,onS);   // ripiego: foto intera
       cands=kmCandidates(text);
     }
-    st[k].cands=cands;
-    if(cands.length && (st[k].v==null||st[k].v===st[k].auto)){ st[k].v=cands[0]; st[k].auto=null; }
+    st.cands=cands;
+    if(cands.length && st.value==null) st.value=cands[0];
     renderKm(st);
-    $('[data-s="'+k+'"]',$("#pBody")).textContent=cands.length?("Ho letto "+cands[0]+" km — controlla che sia il totale (numero in alto), non il parziale."):"Numero non riconosciuto: inseriscilo a mano";
+    $("#kmStat").textContent=cands.length?("Ho letto "+cands[0]+" km \u2014 controlla che sia il totale (numero in alto), non il parziale."):"Numero non riconosciuto: inseriscilo a mano";
   }catch(err){
     renderKm(st);
-    $('[data-s="'+k+'"]',$("#pBody")).textContent="Lettura automatica non disponibile: inserisci il valore a mano";
+    $("#kmStat").textContent="Lettura automatica non disponibile: inserisci il valore a mano";
   }
 }
 
 /* --- SPESA --- */
 function openSpesa(){
-  const st={photo:null,thumb:null,amount:null,date:iso(new Date()),cat:"Carburante",note:"",time:null,geo:null,dateInfo:""};
+  const st={photo:null,thumb:null,amount:null,date:iso(new Date()),cat:"Altro",note:"",time:null,geo:null,dateInfo:"",amtEdited:false,dateEdited:false};
   openSheet("Nuova spesa","Scontrino");
   renderSpesa(st);
 }
@@ -1392,6 +1498,7 @@ function renderSpesa(st){
       '<div class="field"><label>Importo (\u20ac)</label><input type="number" step="0.01" inputmode="decimal" id="inpAmt" value="'+(st.amount==null?"":st.amount)+'" placeholder="0,00"></div>'+
       '<div class="field"><label>Data</label><input type="date" id="inpDate" value="'+st.date+'"></div>'+
       '<div class="status" id="dateInfo">'+esc(st.dateInfo||"")+'</div>'+
+      '<div class="status">Importo, data e categoria sono modificabili a mano: quello che scrivi non viene sovrascritto dalla lettura.</div>'+
       '<div class="field"><label>Categoria</label><select id="inpCat">'+
         CATS.map(c=>'<option'+(c===st.cat?" selected":"")+'>'+c+'</option>').join("")+
       '</select></div>'+
@@ -1401,8 +1508,8 @@ function renderSpesa(st){
   $("#shotS").addEventListener("click",()=>shootS(st,"camera"));
   $("#pickCam").addEventListener("click",()=>shootS(st,"camera"));
   $("#pickGal").addEventListener("click",()=>shootS(st,"gallery"));
-  $("#inpAmt").addEventListener("input",e=>{ st.amount=e.target.value===""?null:parseFloat(e.target.value); syncFootS(st); });
-  $("#inpDate").addEventListener("change",e=>{ st.date=e.target.value||iso(new Date()); });
+  $("#inpAmt").addEventListener("input",e=>{ st.amount=e.target.value===""?null:parseFloat(e.target.value); st.amtEdited=true; syncFootS(st); });
+  $("#inpDate").addEventListener("change",e=>{ st.date=e.target.value||iso(new Date()); st.dateEdited=true; });
   $("#inpCat").addEventListener("change",e=>{ st.cat=e.target.value; });
   $("#inpNote").addEventListener("input",e=>{ st.note=e.target.value; });
   wireGeo($("#geoBlk"),st,()=>renderSpesa(st));
@@ -1427,10 +1534,10 @@ async function shootS(st,mode){
   const big=await shrink(raw,1500,0.85); st.photo=big;
   st.thumb=await shrink(raw,420,0.55);
   if(meta){
-    if(meta.date) st.date=meta.date;
+    if(meta.date&&!st.dateEdited) st.date=meta.date;
     if(meta.time) st.time=meta.time;
     if(meta.lat!=null) st.geo={lat:meta.lat,lon:meta.lon,src:"foto",name:null};
-    if(meta.date) st.dateInfo="Data"+(meta.time?" e ora":"")+" letta dalla foto ("+meta.source+"): "+dmy(meta.date)+(meta.time?", ore "+meta.time:"")+" — controlla che sia corretta.";
+    if(meta.date&&!st.dateEdited) st.dateInfo="Data"+(meta.time?" e ora":"")+" letta dalla foto ("+meta.source+"): "+dmy(meta.date)+(meta.time?", ore "+meta.time:"")+" — controlla che sia corretta.";
     else st.dateInfo="La foto non contiene la data: inseriscila a mano (oppure la leggo dallo scontrino).";
   }
   renderSpesa(st);
@@ -1439,14 +1546,14 @@ async function shootS(st,mode){
   try{
     const text=await runOcr(big,"ita",p=>{ bar.style.width=Math.round(p*100)+"%"; },s=>{ stat.textContent=s; });
     const p=receiptParse(text);
-    if(p.amount!=null) st.amount=p.amount;
-    if(p.date){ st.date=p.date; st.dateInfo="Data letta dallo scontrino: "+dmy(p.date)+" — controlla che sia corretta."; }
+    if(p.amount!=null&&!st.amtEdited) st.amount=p.amount;
+    if(p.date&&!st.dateEdited){ st.date=p.date; st.dateInfo="Data letta dallo scontrino: "+dmy(p.date)+" — controlla che sia corretta."; }
     if(p.cat) st.cat=p.cat;
     renderSpesa(st);
     const got=[];
     if(p.amount!=null) got.push("importo");
     if(p.date) got.push("data");
-    $("#statS").textContent=got.length?("Riconosciuti: "+got.join(" e ")+". Controlla e correggi se serve."):"Dati non riconosciuti: inseriscili a mano";
+    $("#statS").textContent=got.length?("Riconosciuti: "+got.join(" e ")+". Se qualcosa è sbagliato correggilo qui sopra."):"Dati non riconosciuti: inseriscili a mano";
   }catch(err){
     renderSpesa(st);
     $("#statS").textContent="Lettura automatica non disponibile: inserisci i dati a mano";
@@ -1479,6 +1586,7 @@ $("#tblCat").addEventListener("change",e=>{ tblCat=e.target.value; renderTabella
 $("#stMese").addEventListener("click",()=>{ storicoMode="mese"; renderStorico(); });
 $("#stSett").addEventListener("click",()=>{ storicoMode="settimane"; renderStorico(); });
 $("#exportCsv").addEventListener("click",exportCsv);
+$("#recalcKm").addEventListener("click",recalcKm);
 $("#wipe").addEventListener("click",()=>{
   if(confirm("Svuotare tutto il registro? L\u2019operazione non si pu\u00f2 annullare.")){
     db={records:[]}; persist(); refreshAll(); toast("Registro svuotato");
@@ -1487,23 +1595,23 @@ $("#wipe").addEventListener("click",()=>{
 $("#seedDemo").addEventListener("click",seed);
 
 function seed(){
-  const now=new Date(), base=145208, cats=["Carburante","Pedaggi","Pasti","Parcheggio","Altro"];
+  const now=new Date(), base=157420, cats=["Pranzo","Cena","Pedaggi","Pernotto","Lavaggio","Altro"];
   let km=base;
   for(let i=6;i>=0;i--){
     const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()-i);
-    const key=iso(d), t0=new Date(d); t0.setHours(8,10,0,0);
+    const key=iso(d);
+    const t0=new Date(d); t0.setHours(7,55,0,0);
+    /* due letture al giorno: partenza e rientro */
+    db.records.push({id:uid(),type:"km",value:km,date:key,ts:t0.getTime(),photo:null,note:""});
     const run=48+Math.round(Math.random()*180);
-    db.records.push({id:uid(),type:"km",date:key,ts:t0.getTime(),start:km,end:km+run,photo:null});
     km+=run;
-    if(i%2===0){ /* secondo viaggio nello stesso giorno */
-      const run2=18+Math.round(Math.random()*95);
-      db.records.push({id:uid(),type:"km",date:key,ts:t0.getTime()+3*3600*1000,start:km,end:km+run2,photo:null});
-      km+=run2;
-    }
+    const t1=new Date(d); t1.setHours(18,20,0,0);
+    db.records.push({id:uid(),type:"km",value:km,date:key,ts:t1.getTime(),photo:null,note:""});
     const n=1+Math.floor(Math.random()*2);
     for(let j=0;j<n;j++){
       const amt=Math.round((6+Math.random()*70)*100)/100;
-      db.records.push({id:uid(),type:"spesa",date:key,ts:t0.getTime()+60000*(j+1),amount:amt,cat:cats[Math.floor(Math.random()*cats.length)],photo:null});
+      const ty=new Date(d); ty.setHours(13+j*6,30,0,0);
+      db.records.push({id:uid(),type:"spesa",date:key,ts:ty.getTime(),amount:amt,cat:cats[Math.floor(Math.random()*cats.length)],photo:null});
     }
   }
   persist(); refreshAll(); show("tabella");
